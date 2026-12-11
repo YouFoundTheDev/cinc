@@ -13,15 +13,24 @@ export function getClient() {
   return (client ??= new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY }));
 }
 
-/** Apel outbound real: ElevenLabs Agents → Twilio, cu variabile dinamice. */
+/**
+ * Apel outbound real cu variabile dinamice. Furnizorul de telefonie se alege din
+ * ELEVENLABS_PHONE_PROVIDER: `twilio` (implicit) sau `sip_trunk` (Telnyx, Plivo, Vonage etc.).
+ */
 export async function placeOutboundCall(toNumber: string, dynamicVariables: Record<string, string>) {
-  const res = await getClient().conversationalAi.twilio.outboundCall({
+  const base = {
     agentId: process.env.ELEVENLABS_AGENT_ID!,
     agentPhoneNumberId: process.env.ELEVENLABS_AGENT_PHONE_NUMBER_ID!,
     toNumber,
     conversationInitiationClientData: { dynamicVariables },
     telephonyCallConfig: { ringingTimeoutSecs: 40 },
-  });
+  };
+  if (process.env.ELEVENLABS_PHONE_PROVIDER === "sip_trunk") {
+    const res = await getClient().conversationalAi.sipTrunk.outboundCall(base);
+    if (!res.success) throw new Error(res.message || "Apelul outbound (SIP) a fost refuzat");
+    return { conversationId: res.conversationId ?? null, callSid: res.sipCallId ?? null };
+  }
+  const res = await getClient().conversationalAi.twilio.outboundCall(base);
   if (!res.success) throw new Error(res.message || "Apelul outbound a fost refuzat");
   return { conversationId: res.conversationId ?? null, callSid: res.callSid ?? null };
 }

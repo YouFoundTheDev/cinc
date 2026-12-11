@@ -14,7 +14,8 @@
     "e2e": "playwright test",
     "typecheck": "tsc --noEmit",
     "elevenlabs:setup": "tsx scripts/elevenlabs-setup.ts",
-    "demo:fresh": "rm -f data/cinc.db data/cinc.db-wal data/cinc.db-shm && pnpm setup"
+    "demo:fresh": "rm -f data/cinc.db data/cinc.db-wal data/cinc.db-shm && pnpm setup",
+    "elevenlabs:import-sip": "tsx scripts/elevenlabs-import-sip.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",
