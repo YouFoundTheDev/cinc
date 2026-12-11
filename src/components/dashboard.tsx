@@ -1,7 +1,8 @@
 "use client";
 import { useRef, useState } from "react";
-import { LayoutGroup, motion } from "motion/react";
-import { CircleCheck, Hourglass, Siren, CalendarX2, Lock } from "lucide-react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import Link from "next/link";
+import { CircleCheck, FileCode2, Hourglass, Siren, CalendarX2, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLiveData } from "@/lib/use-live";
 import type { BoardData, BoardItem } from "@/lib/referrals/queries";
@@ -40,6 +41,17 @@ export function Dashboard({ initial }: { initial: BoardData }) {
   return (
     <div className="flex h-screen flex-col overflow-hidden">
       <AppHeader connected={connected} clockOffsetDays={data.clockOffsetDays} now={data.now} />
+
+      <AnimatePresence initial={false}>
+        {data.pendingLetters.map((l) => (
+          <motion.div key={l.id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="shrink-0 overflow-hidden px-10 pt-4">
+            <Link href={`/hl7/${l.id}`} data-testid="pending-letter" className="flex items-center justify-between gap-4 rounded-xl bg-ink px-5 py-3 text-white shadow-md transition-colors hover:bg-ink/92">
+              <span className="flex items-center gap-3"><FileCode2 className="size-6 text-[#5FD0C4]" aria-hidden /><span><b className="font-semibold">Scrisoare medicală nouă</b> · {l.patientName} · {l.specialty}<span className="ml-2 text-white/60">({l.type}) așteaptă validarea dvs.</span></span></span>
+              <span className="rounded-lg bg-[#5FD0C4] px-3.5 py-1.5 text-sm font-semibold text-ink">Vezi mesajul HL7</span>
+            </Link>
+          </motion.div>
+        ))}
+      </AnimatePresence>
 
       <section className="grid shrink-0 grid-cols-3 gap-5 px-10 pt-5" aria-label="Rezumat priorități" data-secondary-keep>
         {SUMMARY.map((s) => {

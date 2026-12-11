@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
+import { CircuitClosedOverlay } from "@/components/circuit-closed";
 import { CallPanelHost } from "@/components/call-panel";
 import { DemoControls } from "@/components/demo-controls";
 
@@ -19,6 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ro" className={`${bricolage.variable} ${plex.variable} ${plexMono.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">{children}
         <CallPanelHost />
+        <CircuitClosedOverlay />
         <DemoControls />
       </body>
     </html>

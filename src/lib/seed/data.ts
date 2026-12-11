@@ -43,6 +43,7 @@ const P: Record<string, Profile> = {
   artroza: { conditions: ["Gonartroză"], meds: [M.paracetamol] },
   gastrita: { conditions: ["Gastrită cronică"], meds: [M.omeprazol] },
   sanatos: { conditions: [], meds: [] },
+  elena: { conditions: ["Hipertensiune arterială", "Diabet zaharat tip 2"], meds: [M.perindopril, M.metformin, M.atorva, M.aspirina] },
 };
 
 export type PatientSeed = {
@@ -52,7 +53,7 @@ export type PatientSeed = {
 
 // [nume, prenume, sex, data nașterii, oraș, profil]
 const RAW: [string, string, "F" | "M", string, string, keyof typeof P][] = [
-  ["Ionescu", "Elena", "F", "1962-03-14", "București", "htaDz"],
+  ["Ionescu", "Elena", "F", "1962-03-14", "București", "elena"],
   ["Popescu", "Maria", "F", "1951-07-02", "București", "hta"],
   ["Popa", "Gheorghe", "M", "1948-11-23", "Voluntari", "ic"],
   ["Constantinescu", "Ion", "M", "1957-01-30", "București", "htaDz"],

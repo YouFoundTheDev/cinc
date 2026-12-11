@@ -88,6 +88,13 @@ pnpm tsx scripts/shot.ts / screenshots/x.png [taste]   # screenshot 1920×1080
 - Webhook post-apel: `/api/webhooks/elevenlabs`, verificare HMAC proprie (aceeași schemă ca SDK). Transcript „aproape live” prin polling la `conversations.get` (telefon) sau transcript live din web SDK (browser).
 - **Netestat cu chei reale** (nu aveam chei în sesiunea de dezvoltare): apelul outbound Twilio, `pnpm elevenlabs:setup`, web SDK. Codul e verificat la tip față de SDK-ul oficial; de rulat o probă înainte de demo.
 
+## Conector HL7 v2 → FHIR (faza 4)
+
+- `src/lib/hl7/`: `parser.ts` (ER7 + validare + ACK), `samples.ts` (mesajele demo ADT^A03 și MDM^T02, generate din starea curentă), `fhir.ts` (HL7→FHIR + legături segment↔resursă pentru evidențiere), `summary.ts` (Claude `claude-sonnet-5-5`, JSON structurat prin `zodOutputFormat`; fallback local determinist), `ingest.ts` (primire, validare identitate, creare resurse, validarea medicului).
+- Endpoint: `POST /api/hl7` (text/plain ER7) → ACK HL7 (`MSA|AA` / `MSA|AE`). Ecran: `/hl7/[id]` (HL7 brut stânga, FHIR dreapta). Panoul demo (D) trimite ADT^A03 + MDM^T02 și deschide ecranul scrisorii.
+- Fluxul: ADT → Encounter + Condition, trimiterea devine „efectuată”; MDM → DocumentReference + MedicationStatement, rezumat „Ce s-a schimbat” → medicul validează → fișa (medicație/afecțiuni) se actualizează, ServiceRequest + Task `completed`, trimiterea devine **verde**, animația buclei (`circuit-closed.tsx`, eveniment SSE `circuit.closed`). Resursele create înainte de validare poartă eticheta `NEVALIDAT`.
+- **Siguranță:** ce se aplică în fișă vine din calculul determinist (`computeChanges`), nu din textul liber al modelului; ecranul arată dacă rezumatul Claude e consistent cu mesajul. Mesajele cu nume/dată naștere nepotrivite față de CNP sunt respinse. Fără `ANTHROPIC_API_KEY` rezumatul e calculat local și marcat ca atare. Apelul Claude **nu a fost testat cu cheie reală** (doar schema și fluxul local).
+
 ## Decizii de interpretare a regulilor de alertă
 
 - ROȘU / GALBEN / VERDE exact ca în cerință, **plus**: o trimitere urgentă sau oncologică care a fost programată dar nu e încă efectuată rămâne **GALBEN („în urmărire”)** până la închiderea circuitului — așa cere scenariul demo (roșu → programată → galben → verde).

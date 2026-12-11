@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { motion } from "motion/react";
+import { FileCode2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtDayMonth, fmtDateTime } from "@/lib/format";
 import type { BoardItem } from "@/lib/referrals/queries";
@@ -57,6 +58,7 @@ export function ReferralCard({ item, flash, compact }: { item: BoardItem; flash?
         <div className="mt-2.5 flex items-end justify-between gap-3">
           <div className="flex min-w-0 flex-col gap-1.5">
             <AlertBadge item={item} className="w-fit" />
+            {item.pendingLetterId && <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-[0.8125rem] font-medium text-white" data-testid="pending-chip"><FileCode2 className="size-4 text-[#5FD0C4]" aria-hidden />Scrisoare de validat</span>}
             <div className="truncate text-[0.8125rem] text-muted-foreground" data-secondary>{dateLine(item)}</div>
           </div>
           {!compact && (item.status === "emisa" || item.status === "programata") && (

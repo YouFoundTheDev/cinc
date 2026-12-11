@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarPlus, FileCode2, Headphones, Phone, Presentation, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ function isTyping(t: EventTarget | null) {
 
 /** Panoul ascuns (tasta D) și modul prezentare (tasta P). Montat global în layout. */
 export function DemoControls() {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [presentation, setPresentation] = useState(false);
   const [state, setState] = useState<DemoState | null>(null);
@@ -95,7 +97,16 @@ export function DemoControls() {
                 </div>
               </div>
 
-              <PanelButton testId="demo-hl7" icon={FileCode2} disabled>Trimite mesajul HL7 de externare</PanelButton>
+              <PanelButton testId="demo-hl7" icon={FileCode2} disabled={!!busy}
+                onClick={async () => {
+                  setBusy("hl7"); setNote(null);
+                  try {
+                    const res = await fetch("/api/demo/hl7", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ referralId: "r-001" }) });
+                    const j = await res.json();
+                    if (res.ok) { setNote("Mesaje HL7 primite (ADT^A03 + MDM^T02)"); setOpen(false); router.push(`/hl7/${j.letterId}`); } else setNote(`Eroare: ${j.error}`);
+                  } catch (e) { setNote(`Eroare: ${(e as Error).message}`); }
+                  setBusy(null);
+                }}>Trimite mesajul HL7 de externare</PanelButton>
               <div>
                 <div className="mb-2 flex items-baseline justify-between text-sm">
                   <span className="flex items-center gap-1.5 font-medium"><Headphones className="size-4" aria-hidden />Apel „Sună pacientul”</span>
