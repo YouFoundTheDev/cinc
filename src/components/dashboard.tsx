@@ -25,7 +25,7 @@ export function Dashboard({ initial }: { initial: BoardData }) {
 
   const { data, connected } = useLiveData<BoardData>("/api/board", initial, {
     onEvent: (e) => {
-      if (e.kind !== "referral.changed" || !e.referralId) return;
+      if ((e.kind !== "referral.changed" && e.kind !== "alert.raised") || !e.referralId) return;
       const id = e.referralId;
       setFlash((f) => ({ ...f, [id]: Date.now() }));
       clearTimeout(flashTimers.current[id]);
@@ -98,7 +98,7 @@ export function Dashboard({ initial }: { initial: BoardData }) {
         {out.length > 0 && (
           <section className="shrink-0 border-t border-border bg-hartie/70 px-10 py-3" aria-label="Ieșite din circuit" data-secondary>
             <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-grafit"><CalendarX2 className="size-4" aria-hidden /><Lock className="size-4" aria-hidden />Ieșite din circuit fără scrisoare · {out.length}</div>
-            <div className="grid grid-cols-4 gap-3">
+            <div className="grid auto-cols-[minmax(380px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-1">
               {out.map((i) => <ReferralCard key={i.id} item={i} compact />)}
             </div>
           </section>

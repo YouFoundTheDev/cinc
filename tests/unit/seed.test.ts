@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeAll } from "vitest";
 import { isValidCnp } from "@/lib/cnp";
 
-process.env.DATABASE_PATH = "./data/test.db";
+process.env.DATABASE_PATH = "./data/test-seed.db";
 
 describe("CNP sintetic", () => {
   it("toate CNP-urile generate au cifra de control INVALIDĂ", async () => {

@@ -31,6 +31,7 @@ export function addEvent(input: AddEventInput) {
 
 /** Sincronizare best-effort a Task + ServiceRequest în HAPI; nu blochează UI-ul dacă FHIR e oprit. */
 export function syncReferralToFhir(referralId: string) {
+  if (process.env.CINC_DISABLE_FHIR) return;
   const r = db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId)).get();
   if (!r) return;
   Promise.all([fhirPut(serviceRequestResource(r)), fhirPut(taskResource(r))]).catch((e) =>

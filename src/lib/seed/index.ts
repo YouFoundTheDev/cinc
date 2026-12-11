@@ -3,6 +3,7 @@ import { syntheticCnp } from "../cnp";
 import { addDays } from "../time";
 import { fhirAvailable, fhirTransaction } from "../fhir/client";
 import { buildSeedEntries } from "../fhir/seed-bundle";
+import { runAlertTick } from "../alerts-engine";
 import { CABINET, PATIENTS, REFERRALS, SLOT_DOCTORS, SLOT_PLACES, SPECIALTIES } from "./data";
 
 const iso = (d: Date) => d.toISOString();
@@ -110,6 +111,7 @@ export type ResetResult = { ms: number; fhir: "ok" | "indisponibil" | string; pa
 export async function resetDemo(): Promise<ResetResult> {
   const t0 = Date.now();
   seedDatabase(new Date());
+  runAlertTick({ silent: true });
   let fhir: ResetResult["fhir"] = "indisponibil";
   if (await fhirAvailable()) {
     try {

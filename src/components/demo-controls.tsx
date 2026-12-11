@@ -1,0 +1,121 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { CalendarPlus, FileCode2, Headphones, Presentation, RotateCcw, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+type DemoState = { clockOffsetDays: number; now: string; fhir: boolean };
+
+function isTyping(t: EventTarget | null) {
+  const el = t as HTMLElement | null;
+  return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
+}
+
+/** Panoul ascuns (tasta D) și modul prezentare (tasta P). Montat global în layout. */
+export function DemoControls() {
+  const [open, setOpen] = useState(false);
+  const [presentation, setPresentation] = useState(false);
+  const [state, setState] = useState<DemoState | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    try { setState(await (await fetch("/api/demo/state", { cache: "no-store" })).json()); } catch { /* offline */ }
+  }, []);
+
+  useEffect(() => {
+    setPresentation(localStorage.getItem("cinc-prezentare") === "1");
+  }, []);
+  useEffect(() => {
+    document.documentElement.dataset.prezentare = presentation ? "1" : "0";
+    localStorage.setItem("cinc-prezentare", presentation ? "1" : "0");
+  }, [presentation]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "d" || e.key === "D") { setOpen((o) => !o); }
+      if (e.key === "p" || e.key === "P") { setPresentation((p) => !p); }
+      if (e.key === "Escape") setOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => { if (open) refresh(); }, [open, refresh]);
+
+  const run = async (label: string, url: string, body?: unknown, doneNote?: (j: Record<string, unknown>) => string) => {
+    setBusy(label); setNote(null);
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const json = await res.json();
+      setNote(res.ok ? (doneNote ? doneNote(json) : "Gata.") : `Eroare: ${json.error ?? res.status}`);
+    } catch (e) { setNote(`Eroare: ${(e as Error).message}`); }
+    setBusy(null);
+    refresh();
+  };
+
+  return (
+    <>
+      {presentation && (
+        <div className="pointer-events-none fixed bottom-3 left-3 z-40 flex items-center gap-1.5 rounded-full bg-ink/85 px-3 py-1 text-xs font-medium text-white" data-secondary-keep>
+          <Presentation className="size-3.5" aria-hidden /> Mod prezentare · P pentru ieșire
+        </div>
+      )}
+      <AnimatePresence>
+        {open && (
+          <motion.aside
+            role="dialog" aria-label="Panou demo" data-testid="demo-panel"
+            initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 16 }}
+            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+            className="fixed bottom-5 right-5 z-50 w-[380px] rounded-2xl bg-ink p-5 text-white shadow-2xl ring-1 ring-white/10"
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="font-heading text-lg font-bold">Panou demo</h2>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Închide panoul demo" className="rounded-md p-1 text-white/70 hover:bg-white/10 hover:text-white"><X className="size-5" /></button>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <div className="mb-2 flex items-baseline justify-between text-sm">
+                  <span className="flex items-center gap-1.5 font-medium"><CalendarPlus className="size-4" aria-hidden />Ceas demo</span>
+                  <span className="text-white/70" data-testid="demo-clock-label">{state ? (state.clockOffsetDays === 0 ? "azi" : `ziua +${state.clockOffsetDays}`) : "…"}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {[1, 7, 14].map((d) => (
+                    <PanelButton key={d} testId={`clock-plus-${d}`} disabled={!!busy} onClick={() => run(`clock${d}`, "/api/demo/clock", { addDays: d }, (j) => `Ceas: ziua +${j.offsetDays}`)}>+{d} {d === 1 ? "zi" : "zile"}</PanelButton>
+                  ))}
+                </div>
+              </div>
+
+              <PanelButton testId="demo-hl7" icon={FileCode2} disabled>Trimite mesajul HL7 de externare</PanelButton>
+              <PanelButton testId="demo-fallback" icon={Headphones} disabled>Comută pe fallback browser</PanelButton>
+              <PanelButton testId="demo-reset" icon={RotateCcw} tone="danger" disabled={!!busy} onClick={() => run("reset", "/api/demo/reset", undefined, (j) => `Resetat în ${j.ms} ms`)}>Reset demo</PanelButton>
+            </div>
+
+            <div className="mt-4 flex items-center justify-between text-xs text-white/60">
+              <span>{busy ? "Se execută…" : note ?? "D — închide · P — mod prezentare"}</span>
+              {state && <span className={cn("rounded px-1.5 py-0.5", state.fhir ? "bg-white/10" : "bg-galben-soft text-galben")}>FHIR {state.fhir ? "ok" : "oprit"}</span>}
+            </div>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function PanelButton({ children, onClick, disabled, icon: Icon, tone, testId }: {
+  children: React.ReactNode; onClick?: () => void; disabled?: boolean; icon?: React.ComponentType<{ className?: string }>; tone?: "danger"; testId?: string;
+}) {
+  return (
+    <button
+      type="button" onClick={onClick} disabled={disabled} data-testid={testId}
+      className={cn(
+        "flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+        tone === "danger" ? "bg-rosu/90 text-white hover:bg-rosu" : "bg-white/10 text-white hover:bg-white/20",
+      )}
+    >
+      {Icon && <Icon className="size-4" />}{children}
+    </button>
+  );
+}

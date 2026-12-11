@@ -131,3 +131,6 @@ html[data-prezentare="1"] {
   100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bucla) 0%, transparent); }
 }
 .animate-flash { animation: flash-mutat 2.4s ease-out 1; }
+
+/* Mod prezentare: elementele secundare dispar */
+html[data-prezentare="1"] [data-secondary] { display: none !important; }

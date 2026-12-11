@@ -72,7 +72,7 @@ export function PatientFile({ initial }: { initial: PatientFileData }) {
             {refs.length === 0 && <p className="text-muted-foreground">Nicio trimitere pentru acest pacient.</p>}
           </main>
 
-          <aside className="space-y-5" data-secondary>
+          <aside className="space-y-5">
             <div className="rounded-2xl border border-border bg-hartie p-5">
               <div className="flex items-center justify-between">
                 <div className="text-lg font-semibold text-ink">{p.age} ani · {p.sex === "F" ? "femeie" : "bărbat"}</div>

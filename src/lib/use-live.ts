@@ -12,7 +12,7 @@ export function useLiveData<T>(url: string, initial: T, opts?: { filter?: (e: Li
   const seq = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const optsRef = useRef(opts);
-  optsRef.current = opts;
+  useEffect(() => { optsRef.current = opts; });
 
   useEffect(() => {
     let closed = false;
