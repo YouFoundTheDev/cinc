@@ -9,6 +9,7 @@ import { AppHeader } from "./app-header";
 import { AlertBadge, PriorityChip } from "./alert-badge";
 import { CallButton } from "./call-button";
 import { LoopMark } from "./loop-mark";
+import { StageRing } from "./stage-ring";
 import { STAGES, STATUS_LABEL } from "./stages";
 import { Timeline } from "./timeline";
 
@@ -41,12 +42,26 @@ export function PatientFile({ initial }: { initial: PatientFileData }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <AppHeader connected={connected} clockOffsetDays={data.clockOffsetDays} now={data.now} />
+      <div className="masthead">
+        <AppHeader tone="dark" connected={connected} clockOffsetDays={data.clockOffsetDays} now={data.now} />
+        <div className="mx-auto flex w-full max-w-[1500px] items-end justify-between gap-8 px-10 pb-7 pt-3">
+          <div className="flex items-center gap-5">
+            <div className="rounded-full bg-white/[0.07] p-1.5 ring-1 ring-white/15"><StageRing name={`${p.firstName} ${p.lastName}`} status={refs[0]?.status ?? "emisa"} level={refs[0]?.alert.level ?? "none"} size={78} /></div>
+            <div>
+              <Link href="/" className="mb-1.5 inline-flex items-center gap-1.5 text-sm font-medium text-[#8FE5DB] hover:underline"><ArrowLeft className="size-4" aria-hidden />Înapoi la panou</Link>
+              <h1 className="font-heading text-[2.6rem] font-extrabold leading-none text-white" data-testid="patient-name">{p.firstName} {p.lastName}</h1>
+              <p className="mt-2 text-white/65">{p.age} ani · {p.sex === "F" ? "femeie" : "bărbat"} · {p.city}</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 text-sm text-white/70">
+            <span className="font-mono text-white/85" data-testid="cnp">{p.cnp}</span>
+            <span className="rounded bg-[#F5C451] px-1.5 py-0.5 text-[0.7rem] font-bold text-[#3D2A00]" title="CNP sintetic cu cifră de control invalidă intenționat">SINTETIC</span>
+          </div>
+        </div>
+      </div>
       <div className="mx-auto w-full max-w-[1500px] flex-1 px-10 py-6">
-        <Link href="/" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-bucla hover:underline"><ArrowLeft className="size-4" aria-hidden />Înapoi la panou</Link>
         <div className="grid grid-cols-[1fr_380px] gap-8">
           <main className="space-y-6">
-            <h1 className="text-4xl font-bold text-ink" data-testid="patient-name">{p.firstName} {p.lastName}</h1>
             {refs.map((r) => (
               <section key={r.id} data-testid={`file-ref-${r.id}`} data-status={r.status} className={cn("rounded-2xl border bg-hartie p-6", r.alert.level === "rosu" ? "border-rosu/60" : "border-border")}>
                 <header className="flex flex-wrap items-start justify-between gap-3">
@@ -82,7 +97,6 @@ export function PatientFile({ initial }: { initial: PatientFileData }) {
                 <div className="text-lg font-semibold text-ink">{p.age} ani · {p.sex === "F" ? "femeie" : "bărbat"}</div>
               </div>
               <dl className="mt-3 space-y-2 text-[0.9rem]">
-                <div className="flex items-center gap-2"><dt className="sr-only">CNP</dt><dd className="font-mono text-[0.95rem]" data-testid="cnp">{p.cnp}</dd><span className="rounded bg-galben-soft px-1.5 py-0.5 text-[0.7rem] font-bold text-galben ring-1 ring-galben/30" title="CNP sintetic cu cifră de control invalidă intenționat">SINTETIC</span></div>
                 <div className="flex items-center gap-2 text-ink/80"><Phone className="size-4 text-muted-foreground" aria-hidden />{p.phone}</div>
                 <div className="flex items-center gap-2 text-ink/80"><MapPin className="size-4 text-muted-foreground" aria-hidden />{p.city}</div>
               </dl>

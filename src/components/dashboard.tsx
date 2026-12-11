@@ -1,12 +1,13 @@
 "use client";
-import { useRef, useState } from "react";
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { Search, CircleCheck, FileCode2, Hourglass, Siren, CalendarX2, Lock } from "lucide-react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { CalendarX2, ChevronRight, CircleCheck, FileCode2, Hourglass, Lock, Search, Siren } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLiveData } from "@/lib/use-live";
 import type { BoardData, BoardItem } from "@/lib/referrals/queries";
 import { AppHeader } from "./app-header";
+import { CountUp, LiveLoop } from "./live-loop";
 import { LoopMark } from "./loop-mark";
 import { ReferralCard } from "./referral-card";
 import { STAGES } from "./stages";
@@ -14,14 +15,16 @@ import { STAGES } from "./stages";
 type Filter = "rosu" | "galben" | "verde" | null;
 
 const SUMMARY = [
-  { level: "rosu" as const, label: "Necesită acțiune", sub: "urgente neprogramate", icon: Siren, tone: "border-rosu/50 bg-rosu-soft text-rosu" },
-  { level: "galben" as const, label: "De urmărit", sub: "expiră curând · fără scrisoare · în urmărire", icon: Hourglass, tone: "border-galben/40 bg-galben-soft text-galben" },
-  { level: "verde" as const, label: "Circuit închis", sub: "scrisoarea a ajuns la cabinet", icon: CircleCheck, tone: "border-verde/40 bg-verde-soft text-verde" },
+  { level: "rosu" as const, label: "Necesită acțiune", sub: "urgente neprogramate", icon: Siren, on: "border-[#FF6B5E]/55 bg-[#FF6B5E]/14 text-[#FF9A90]", glow: "shadow-[0_0_34px_-6px_rgba(255,107,94,0.55)]" },
+  { level: "galben" as const, label: "De urmărit", sub: "expiră curând · fără scrisoare · în urmărire", icon: Hourglass, on: "border-[#F5C451]/45 bg-[#F5C451]/12 text-[#F7D67A]", glow: "" },
+  { level: "verde" as const, label: "Circuit închis", sub: "scrisoarea a ajuns la cabinet", icon: CircleCheck, on: "border-[#6FD3A0]/45 bg-[#6FD3A0]/12 text-[#8EE3B8]", glow: "" },
 ];
 
 export function Dashboard({ initial }: { initial: BoardData }) {
   const [filter, setFilter] = useState<Filter>(null);
   const [query, setQuery] = useState("");
+  const [intro, setIntro] = useState(true); // animația de intrare a cardurilor doar la prima încărcare
+  useEffect(() => { const t = setTimeout(() => setIntro(false), 1600); return () => clearTimeout(t); }, []);
   const [flash, setFlash] = useState<Record<string, number>>({});
   const flashTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
@@ -42,12 +45,50 @@ export function Dashboard({ initial }: { initial: BoardData }) {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
-      <AppHeader connected={connected} clockOffsetDays={data.clockOffsetDays} now={data.now} />
+      <div className="masthead shrink-0">
+        <AppHeader tone="dark" connected={connected} clockOffsetDays={data.clockOffsetDays} now={data.now} />
+        <section className="grid grid-cols-[560px_1fr] items-center gap-6 px-10 pb-6 pt-1" aria-label="Rezumat priorități">
+          <LiveLoop items={data.items} />
+          <div className="min-w-0">
+            <div className="summary-grid grid grid-cols-3 gap-4">
+              {SUMMARY.map((s) => {
+                const Icon = s.icon;
+                const n = data.counts[s.level];
+                const active = filter === s.level;
+                return (
+                  <button
+                    key={s.level}
+                    type="button"
+                    onClick={() => setFilter(active ? null : s.level)}
+                    aria-pressed={active}
+                    data-testid={`summary-${s.level}`}
+                    className={cn(
+                      "group/t relative overflow-hidden rounded-2xl border px-5 py-4 text-left backdrop-blur transition-all",
+                      n === 0 && !active ? "border-white/10 bg-white/[0.05] text-white/55" : cn(s.on, n > 0 && s.glow),
+                      active && "ring-2 ring-white ring-offset-2 ring-offset-[#0C2229]",
+                      filter && !active && "opacity-50",
+                    )}
+                  >
+                    <div className="flex items-center gap-2 text-[0.95rem] font-semibold"><Icon className="size-5" aria-hidden />{s.label}</div>
+                    <div className="mt-1 font-heading text-[3.4rem] font-extrabold leading-none tabular-nums text-white" data-testid={`count-${s.level}`}><CountUp value={n} /></div>
+                    <div className="mt-1.5 text-[0.8rem] text-white/60" data-secondary>{s.sub}</div>
+                  </button>
+                );
+              })}
+            </div>
+            <label className="mt-4 flex items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.06] px-4 text-white focus-within:ring-2 focus-within:ring-[#5FD0C4]" data-secondary>
+              <Search className="size-5 shrink-0 text-white/55" aria-hidden />
+              <span className="sr-only">Caută pacient sau specialitate</span>
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Caută pacient sau specialitate…" data-testid="board-search" className="w-full bg-transparent py-2.5 text-base outline-none placeholder:text-white/45" />
+            </label>
+          </div>
+        </section>
+      </div>
 
       <AnimatePresence initial={false}>
         {data.pendingLetters.map((l) => (
           <motion.div key={l.id} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="shrink-0 overflow-hidden px-10 pt-4">
-            <Link href={`/hl7/${l.id}`} data-testid="pending-letter" className="flex items-center justify-between gap-4 rounded-xl bg-ink px-5 py-3 text-white shadow-md transition-colors hover:bg-ink/92">
+            <Link href={`/hl7/${l.id}`} data-testid="pending-letter" className="flex items-center justify-between gap-4 rounded-xl bg-[#12414A] px-5 py-3 text-white shadow-lg ring-1 ring-[#5FD0C4]/40 transition-colors hover:bg-[#164A55]">
               <span className="flex items-center gap-3"><FileCode2 className="size-6 text-[#5FD0C4]" aria-hidden /><span><b className="font-semibold">Scrisoare medicală nouă</b> · {l.patientName} · {l.specialty}<span className="ml-2 text-white/60">({l.type}) așteaptă validarea dvs.</span></span></span>
               <span className="rounded-lg bg-[#5FD0C4] px-3.5 py-1.5 text-sm font-semibold text-ink">Vezi mesajul HL7</span>
             </Link>
@@ -55,58 +96,25 @@ export function Dashboard({ initial }: { initial: BoardData }) {
         ))}
       </AnimatePresence>
 
-      <section className="summary-grid grid shrink-0 grid-cols-[1fr_1fr_1fr_260px] gap-5 px-10 pt-5" aria-label="Rezumat priorități" data-secondary-keep>
-        {SUMMARY.map((s) => {
-          const Icon = s.icon;
-          const active = filter === s.level;
-          return (
-            <button
-              key={s.level}
-              type="button"
-              onClick={() => setFilter(active ? null : s.level)}
-              aria-pressed={active}
-              data-testid={`summary-${s.level}`}
-              className={cn(
-                "flex items-center gap-4 rounded-xl border px-5 py-3 text-left transition-all",
-                data.counts[s.level] === 0 && !active ? "border-border bg-hartie text-muted-foreground" : s.tone,
-                active ? "ring-2 ring-ink ring-offset-2 ring-offset-background" : "hover:brightness-[0.98]",
-                filter && !active && "opacity-55",
-              )}
-            >
-              <Icon className="size-9 shrink-0" aria-hidden />
-              <div className="font-heading text-[2.6rem] font-bold leading-none tabular-nums" data-testid={`count-${s.level}`}>{data.counts[s.level]}</div>
-              <div className="leading-tight">
-                <div className="text-base font-semibold">{s.label}</div>
-                <div className="text-[0.8125rem] opacity-80" data-secondary>{s.sub}</div>
-              </div>
-            </button>
-          );
-        })}
-        <label className="flex items-center gap-2.5 self-stretch rounded-xl border border-border bg-hartie px-4 focus-within:ring-2 focus-within:ring-ring" data-secondary>
-          <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
-          <span className="sr-only">Caută pacient sau specialitate</span>
-          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Caută pacient…" data-testid="board-search" className="w-full bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground" />
-        </label>
-      </section>
-
       <LayoutGroup id="board">
-        <main className="grid min-h-0 flex-1 grid-cols-4 gap-5 px-10 pb-3 pt-5">
-          {STAGES.map((st) => {
+        <main className="grid min-h-0 flex-1 grid-cols-4 gap-6 px-10 pb-3 pt-5">
+          {STAGES.map((st, ci) => {
             const items = byStage(st.key);
             const closed = st.key === "scrisoare_primita";
             const Icon = st.icon;
             return (
-              <section key={st.key} aria-label={st.label} data-testid={`col-${st.key}`} className={cn("flex min-h-0 flex-col rounded-2xl border p-3", closed ? "border-verde/30 bg-verde-soft/50" : "border-border bg-secondary/50")}>
+              <section key={st.key} aria-label={st.label} data-testid={`col-${st.key}`} className={cn("relative flex min-h-0 flex-col rounded-3xl border p-3", closed ? "border-verde/30 bg-gradient-to-b from-verde-soft/70 to-verde-soft/25" : "border-border bg-secondary/55")}>
+                {ci > 0 && <span aria-hidden className="absolute -left-[22px] top-[30px] z-10 grid size-[20px] place-items-center rounded-full bg-ink text-white"><ChevronRight className="size-3.5" /></span>}
                 <header className="mb-3 flex items-center gap-3 px-1">
-                  <LoopMark progress={st.progress} size={30} track className={closed ? "text-verde" : "text-bucla"} />
+                  <LoopMark progress={st.progress} size={32} track className={closed ? "text-verde" : "text-bucla"} />
                   <div className="min-w-0 flex-1 leading-tight">
-                    <h2 className="flex items-center gap-1.5 text-[1.1rem] font-bold text-ink"><Icon className="size-4" aria-hidden />{st.label}</h2>
+                    <h2 className="flex items-center gap-1.5 text-[1.12rem] font-bold text-ink"><Icon className="size-4" aria-hidden />{st.label}</h2>
                     <p className="truncate text-[0.8125rem] text-muted-foreground" data-secondary>{st.hint}</p>
                   </div>
                   <span className="rounded-full bg-ink px-2.5 py-0.5 font-heading text-sm font-bold tabular-nums text-white" data-testid={`colcount-${st.key}`}>{items.length}</span>
                 </header>
                 <motion.div layoutScroll className="-mx-1 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-1 pb-1">
-                  {items.map((i) => <ReferralCard key={i.id} item={i} flash={!!flash[i.id]} />)}
+                  {items.map((i, k) => <ReferralCard key={i.id} item={i} index={k} intro={intro} flash={!!flash[i.id]} />)}
                   {items.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">Nicio trimitere în această stare.</p>}
                 </motion.div>
               </section>
@@ -115,9 +123,9 @@ export function Dashboard({ initial }: { initial: BoardData }) {
         </main>
 
         {out.length > 0 && (
-          <section className="shrink-0 border-t border-border bg-hartie/70 px-10 py-3" aria-label="Ieșite din circuit" data-secondary>
-            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-grafit"><CalendarX2 className="size-4" aria-hidden /><Lock className="size-4" aria-hidden />Ieșite din circuit fără scrisoare · {out.length}</div>
-            <div className="grid auto-cols-[minmax(380px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-1">
+          <section className="shrink-0 border-t border-border bg-hartie/70 px-10 py-2.5" aria-label="Ieșite din circuit" data-secondary>
+            <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-grafit"><CalendarX2 className="size-4" aria-hidden /><Lock className="size-4" aria-hidden />Ieșite din circuit fără scrisoare · {out.length}</div>
+            <div className="grid auto-cols-[minmax(340px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-1">
               {out.map((i) => <ReferralCard key={i.id} item={i} compact />)}
             </div>
           </section>

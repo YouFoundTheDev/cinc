@@ -48,13 +48,13 @@ export function LoopMark({
   );
 }
 
-export function Wordmark({ className, tagline = false }: { className?: string; tagline?: boolean }) {
+export function Wordmark({ className, tagline = false, dark = false }: { className?: string; tagline?: boolean; dark?: boolean }) {
   return (
-    <div className={cn("flex items-center gap-3 text-bucla", className)}>
+    <div className={cn("flex items-center gap-3", dark ? "text-[#5FD0C4]" : "text-bucla", className)}>
       <LoopMark size={42} title="CINC" />
       <div className="leading-none">
-        <div className="font-heading text-[2rem] font-extrabold tracking-[0.04em] text-ink">CINC</div>
-        {tagline && <div className="mt-1.5 text-[0.9rem] text-muted-foreground">Electronic nu înseamnă urmărit</div>}
+        <div className={cn("font-heading text-[2rem] font-extrabold tracking-[0.04em]", dark ? "text-white" : "text-ink")}>CINC</div>
+        {tagline && <div className={cn("mt-1.5 text-[0.9rem]", dark ? "text-white/60" : "text-muted-foreground")}>Electronic nu înseamnă urmărit</div>}
       </div>
     </div>
   );

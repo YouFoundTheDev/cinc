@@ -142,3 +142,13 @@ html[data-prezentare="1"] [data-secondary] { display: none !important; }
 .inel-apel { animation: inel 2s ease-out infinite; }
 
 html[data-prezentare="1"] .summary-grid { grid-template-columns: repeat(3, 1fr); }
+
+/* Punctele roșii de pe bucla vie pulsează discret */
+@keyframes pulso-punct { 0%, 100% { opacity: 0.25; } 50% { opacity: 0.8; } }
+.animate-pulso-punct { animation: pulso-punct 2.2s ease-in-out infinite; }
+
+/* Masthead întunecat al panoului */
+.masthead { background:
+  radial-gradient(900px 260px at 50% 100%, rgba(95,208,196,0.10), transparent 70%),
+  radial-gradient(500px 300px at 8% 0%, rgba(95,208,196,0.07), transparent 70%),
+  #0C2229; }
