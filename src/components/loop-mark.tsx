@@ -1,0 +1,57 @@
+import { cn } from "@/lib/utils";
+
+/**
+ * Bucla CINC: un cerc care se închide. `progress` = 0…1 (cât din cerc este desenat).
+ * La 1 cercul este complet — circuit închis.
+ */
+export function LoopMark({
+  progress = 0.8,
+  size = 32,
+  strokeWidth = 3.6,
+  className,
+  title,
+}: {
+  progress?: number;
+  size?: number;
+  strokeWidth?: number;
+  className?: string;
+  title?: string;
+}) {
+  const r = 14;
+  const c = 2 * Math.PI * r;
+  const p = Math.max(0, Math.min(1, progress));
+  const closed = p >= 1;
+  // Începem la ora 12 și desenăm în sens orar; capătul liber are un punct (locul unde bucla se va închide).
+  const endAngle = -Math.PI / 2 + p * 2 * Math.PI;
+  return (
+    <svg
+      viewBox="0 0 32 32"
+      width={size}
+      height={size}
+      role={title ? "img" : undefined}
+      aria-label={title}
+      aria-hidden={title ? undefined : true}
+      className={cn("shrink-0", className)}
+    >
+      <circle
+        cx="16" cy="16" r={r} fill="none" stroke="currentColor" strokeWidth={strokeWidth}
+        strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 16 16)"
+      />
+      {!closed && (
+        <circle cx={16 + r * Math.cos(endAngle)} cy={16 + r * Math.sin(endAngle)} r={strokeWidth * 0.95} fill="currentColor" />
+      )}
+    </svg>
+  );
+}
+
+export function Wordmark({ className, tagline = false }: { className?: string; tagline?: boolean }) {
+  return (
+    <div className={cn("flex items-center gap-3 text-bucla", className)}>
+      <LoopMark size={42} title="CINC" />
+      <div className="leading-none">
+        <div className="font-heading text-[2rem] font-extrabold tracking-[0.04em] text-ink">CINC</div>
+        {tagline && <div className="mt-1.5 text-[0.9rem] text-muted-foreground">Electronic nu înseamnă urmărit</div>}
+      </div>
+    </div>
+  );
+}

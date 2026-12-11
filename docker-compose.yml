@@ -1,0 +1,31 @@
+# HAPI FHIR R4 — sursa de adevăr clinică (date sintetice, în memorie H2 persistată pe volum)
+services:
+  hapi-fhir:
+    image: hapiproject/hapi:latest
+    container_name: cinc-hapi-fhir
+    user: "0:0"   # volumul H2 trebuie să fie scriibil
+    ports:
+      - "8090:8080"
+    environment:
+      hapi.fhir.fhir_version: R4
+      hapi.fhir.allow_external_references: "true"
+      hapi.fhir.allow_placeholder_references: "true"
+      hapi.fhir.cors.enabled: "true"
+      hapi.fhir.cors.allowed_origin: "*"
+      hapi.fhir.client_id_strategy: ANY
+      hapi.fhir.narrative_enabled: "false"
+      spring.datasource.url: "jdbc:h2:file:/data/h2/cinc;DB_CLOSE_ON_EXIT=FALSE;AUTO_RECONNECT=TRUE"
+      spring.datasource.username: sa
+      spring.datasource.password: ""
+      spring.datasource.driverClassName: org.h2.Driver
+      spring.jpa.properties.hibernate.dialect: ca.uhn.fhir.jpa.model.dialect.HapiFhirH2Dialect
+    volumes:
+      - hapi-data:/data/h2
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/fhir/metadata > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+volumes:
+  hapi-data:

@@ -1,0 +1,103 @@
+{
+  "skills": {
+    "agents": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "e1d8fffb95955037e5a798385bc1d233cecd0ba6689625f41abfcbb723871093",
+      "skillPath": "agents/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "dubbing": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "02199ec6cbcb7387988149082c8a4412a0cf66f8feb85e26c77771cb487df798",
+      "skillPath": "dubbing/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "migration": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "01eff083dbfbd5c88317aadb7c7935fa3b6051b68008d5f4f8f61e59a79886ba",
+      "skillPath": "migration/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "music": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "526c5156d1c711c459c6ad8688a8bee245a6605545a59c0c46decc948337a701",
+      "skillPath": "music/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "onboarding": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "0d119f0575e5b6f50528af2d0284cfbd0786935ccb130ad279b47ae3ea9d5a3d",
+      "skillPath": "onboarding/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "realtime": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "cf603d5ee74312bbb29e058faeef8f3cc0321b1189b9d21d165a7a52b0e33bcd",
+      "skillPath": "realtime/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "setup-api-key": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "a2ba053366a4c07c6f845c3673f6d2aea97a8a9a45f91806c80405f8bf429af8",
+      "skillPath": "setup-api-key/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "sound-effects": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "5c0a1d653194633986f9887c599f3f98c595bce0fcb0e16dc5d90935ec65a6df",
+      "skillPath": "sound-effects/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "speech-engine": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "9069223d22eed5d440c48627bf39bbbe51aa6c4a15eb99d92be7dc00ca9ffd7f",
+      "skillPath": "speech-engine/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "speech-to-text": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "d29cb5c7e89ea89a33e32cc1653552342cabf092b60b84dc58a42d05cba5da2f",
+      "skillPath": "speech-to-text/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "text-to-speech": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "fec523d1f12af3c06c94783129f2d556fafc9309ee3f13578170f7ef33c5f97e",
+      "skillPath": "text-to-speech/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "update-skills-from-changelog": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "bc6a5e6d702317f781d0159096432c5f9e4b2870c8f63d9eda062d661c346204",
+      "skillPath": ".agents/skills/update-skills-from-changelog/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "voice-changer": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "c7dbca7fbc40c9216f0065d2d4aaa015e297280922dec2a6659a3ffd4d3b416c",
+      "skillPath": "voice-changer/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    },
+    "voice-isolator": {
+      "commit": "19f67eb4da5a6f66466f2f57baf01909d137241f",
+      "computedHash": "8bc07ba491ce751835f29027fb879f54e518851bcb60fd29d1e0c39cc3a2547d",
+      "skillPath": "voice-isolator/SKILL.md",
+      "source": "elevenlabs/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}
