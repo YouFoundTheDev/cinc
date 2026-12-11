@@ -117,3 +117,17 @@ html[data-prezentare="1"] {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* Alerta roșie pulsează discret; cardul mutat primește un halou care se stinge */
+@keyframes pulso-rosu {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--rosu) 0%, transparent); }
+  50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--rosu) 22%, transparent); }
+}
+.animate-pulso-rosu { animation: pulso-rosu 2.6s ease-in-out infinite; }
+
+@keyframes flash-mutat {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bucla) 55%, transparent); }
+  25% { box-shadow: 0 0 0 7px color-mix(in srgb, var(--bucla) 40%, transparent); }
+  100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--bucla) 0%, transparent); }
+}
+.animate-flash { animation: flash-mutat 2.4s ease-out 1; }

@@ -147,7 +147,7 @@ export const REFERRALS: ReferralSeed[] = [
     reason: "Nodul tiroidian descoperit ecografic" },
 
   // ——— Efectuate, scrisoarea încă lipsește ———
-  { patient: 6, specialty: "Cardiologie", priority: "normala", ago: 24, state: "efectuata", sched: -12, perf: -11, place: "Ambulatoriul Clinic Central",
+  { patient: 6, specialty: "Cardiologie", priority: "normala", ago: 24, state: "efectuata", sched: -13, perf: -12, place: "Ambulatoriul Clinic Central",
     reason: "Control cardiologic periodic" },
   { patient: 16, specialty: "Endocrinologie", priority: "normala", ago: 18, state: "efectuata", sched: -5, perf: -4, place: "Policlinica Nord",
     reason: "Hipotiroidism, ajustare tratament" },

@@ -1,0 +1,101 @@
+"use client";
+import Link from "next/link";
+import { ArrowLeft, MapPin, Phone, Pill, Stethoscope } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { useLiveData } from "@/lib/use-live";
+import type { PatientFileData } from "@/lib/referrals/queries";
+import { fmtDate } from "@/lib/format";
+import { AppHeader } from "./app-header";
+import { AlertBadge, PriorityChip } from "./alert-badge";
+import { LoopMark } from "./loop-mark";
+import { STAGES, STATUS_LABEL } from "./stages";
+import { Timeline } from "./timeline";
+
+function Stepper({ status }: { status: string }) {
+  const idx = STAGES.findIndex((s) => s.key === status);
+  return (
+    <ol className="flex items-center gap-1.5" aria-label="Etapele circuitului">
+      {STAGES.map((s, i) => {
+        const done = idx >= i;
+        const Icon = s.icon;
+        return (
+          <li key={s.key} className="flex items-center gap-1.5">
+            <span className={cn("flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[0.8125rem] font-medium", done ? (s.key === "scrisoare_primita" ? "bg-verde text-white" : "bg-ink text-white") : "bg-secondary text-muted-foreground")}>
+              <Icon className="size-3.5" aria-hidden />{s.label}
+            </span>
+            {i < STAGES.length - 1 && <span aria-hidden className={cn("h-px w-5", idx > i ? "bg-ink" : "bg-border")} />}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+export function PatientFile({ initial }: { initial: PatientFileData }) {
+  const { data, connected } = useLiveData<PatientFileData>(`/api/patients/${initial.patient.id}`, initial, {
+    filter: (e) => !e.patientId || e.patientId === initial.patient.id,
+  });
+  const { patient: p } = data;
+  const refs = [...data.referrals].sort((a, b) => Number(["scrisoare_primita", "expirata", "blocata"].includes(a.status)) - Number(["scrisoare_primita", "expirata", "blocata"].includes(b.status)));
+
+  return (
+    <div className="flex min-h-screen flex-col">
+      <AppHeader connected={connected} clockOffsetDays={data.clockOffsetDays} now={data.now} />
+      <div className="mx-auto w-full max-w-[1500px] flex-1 px-10 py-6">
+        <Link href="/" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-bucla hover:underline"><ArrowLeft className="size-4" aria-hidden />Înapoi la panou</Link>
+        <div className="grid grid-cols-[1fr_380px] gap-8">
+          <main className="space-y-6">
+            <h1 className="text-4xl font-bold text-ink" data-testid="patient-name">{p.firstName} {p.lastName}</h1>
+            {refs.map((r) => (
+              <section key={r.id} data-testid={`file-ref-${r.id}`} data-status={r.status} className={cn("rounded-2xl border bg-hartie p-6", r.alert.level === "rosu" ? "border-rosu/60" : "border-border")}>
+                <header className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="flex items-center gap-3 text-2xl font-semibold text-ink">
+                      <LoopMark progress={Math.max(0.25, STAGES.find((s) => s.key === r.status)?.progress ?? 0.25)} size={28} track className={r.status === "scrisoare_primita" ? "text-verde" : "text-bucla"} />
+                      Trimitere · {r.specialty}
+                      <PriorityChip priority={r.priority} />
+                    </h2>
+                    <p className="mt-1 text-ink/75">{r.reason}</p>
+                  </div>
+                  <AlertBadge item={r} />
+                </header>
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
+                  {["emisa", "programata", "efectuata", "scrisoare_primita"].includes(r.status) ? <Stepper status={r.status} /> : <span className="text-sm font-medium text-grafit">Stare: {STATUS_LABEL[r.status]}</span>}
+                  <span className="text-sm text-muted-foreground">Emisă {fmtDate(r.issuedAt)} · valabilă până la {fmtDate(r.expiresAt)}</span>
+                </div>
+                <div className="mt-5">
+                  <h3 className="mb-3 text-sm font-semibold text-muted-foreground">Istoric complet</h3>
+                  <Timeline events={r.events} />
+                </div>
+              </section>
+            ))}
+            {refs.length === 0 && <p className="text-muted-foreground">Nicio trimitere pentru acest pacient.</p>}
+          </main>
+
+          <aside className="space-y-5" data-secondary>
+            <div className="rounded-2xl border border-border bg-hartie p-5">
+              <div className="flex items-center justify-between">
+                <div className="text-lg font-semibold text-ink">{p.age} ani · {p.sex === "F" ? "femeie" : "bărbat"}</div>
+              </div>
+              <dl className="mt-3 space-y-2 text-[0.9rem]">
+                <div className="flex items-center gap-2"><dt className="sr-only">CNP</dt><dd className="font-mono text-[0.95rem]" data-testid="cnp">{p.cnp}</dd><span className="rounded bg-galben-soft px-1.5 py-0.5 text-[0.7rem] font-bold text-galben ring-1 ring-galben/30" title="CNP sintetic cu cifră de control invalidă intenționat">SINTETIC</span></div>
+                <div className="flex items-center gap-2 text-ink/80"><Phone className="size-4 text-muted-foreground" aria-hidden />{p.phone}</div>
+                <div className="flex items-center gap-2 text-ink/80"><MapPin className="size-4 text-muted-foreground" aria-hidden />{p.city}</div>
+              </dl>
+            </div>
+            <div className="rounded-2xl border border-border bg-hartie p-5">
+              <h3 className="mb-2 flex items-center gap-2 font-semibold text-ink"><Stethoscope className="size-4 text-bucla" aria-hidden />Afecțiuni cunoscute</h3>
+              {p.conditions.length ? <ul className="list-inside list-disc text-[0.9rem] text-ink/80">{p.conditions.map((c) => <li key={c}>{c}</li>)}</ul> : <p className="text-sm text-muted-foreground">Fără afecțiuni cronice înregistrate.</p>}
+            </div>
+            <div className="rounded-2xl border border-border bg-hartie p-5">
+              <h3 className="mb-2 flex items-center gap-2 font-semibold text-ink"><Pill className="size-4 text-bucla" aria-hidden />Medicație în cabinet</h3>
+              {p.medications.length ? (
+                <ul className="space-y-2 text-[0.9rem]">{p.medications.map((m) => <li key={m.name}><span className="font-medium text-ink">{m.name} {m.dose}</span><br /><span className="text-muted-foreground">{m.schedule}</span></li>)}</ul>
+              ) : <p className="text-sm text-muted-foreground">Fără tratament cronic.</p>}
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}

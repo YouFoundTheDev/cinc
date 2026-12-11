@@ -10,12 +10,15 @@ export function LoopMark({
   strokeWidth = 3.6,
   className,
   title,
+  track = false,
 }: {
   progress?: number;
   size?: number;
   strokeWidth?: number;
   className?: string;
   title?: string;
+  /** cerc complet estompat în spate, ca progresul să se citească */
+  track?: boolean;
 }) {
   const r = 14;
   const c = 2 * Math.PI * r;
@@ -33,6 +36,7 @@ export function LoopMark({
       aria-hidden={title ? undefined : true}
       className={cn("shrink-0", className)}
     >
+      {track && <circle cx="16" cy="16" r={r} fill="none" stroke="currentColor" strokeWidth={strokeWidth * 0.55} opacity={0.2} />}
       <circle
         cx="16" cy="16" r={r} fill="none" stroke="currentColor" strokeWidth={strokeWidth}
         strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 16 16)"
