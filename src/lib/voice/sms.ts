@@ -1,7 +1,7 @@
 import { fmtDate } from "../format";
 import { addEvent } from "../referrals/service";
 import { CABINET } from "../seed/data";
-import { getCallContext } from "./context";
+import { getCallContext, realContactAllowed } from "./context";
 
 export function smsText(ctx: NonNullable<ReturnType<typeof getCallContext>>) {
   const { referral: r } = ctx;
@@ -17,7 +17,8 @@ export async function sendPatientSms(referralId: string, reason: string) {
   // autentificare: Account SID + Auth Token, sau cheie API (SK…) + secret
   const authUser = process.env.TWILIO_API_KEY_SID || sid, token = process.env.TWILIO_API_KEY_SECRET || process.env.TWILIO_AUTH_TOKEN;
   let simulated = true, ok = true, error: string | undefined;
-  if (sid && token && from) {
+  const allowed = realContactAllowed(ctx.patient.phone);
+  if (sid && token && from && allowed) {
     simulated = false;
     try {
       const res = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {

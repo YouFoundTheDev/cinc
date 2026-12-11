@@ -96,3 +96,19 @@ describe("apel simulat (mock fără chei)", () => {
     expect(item.alert.level).toBe("rosu");
   });
 });
+
+describe("siguranță: apeluri reale doar către numărul demo", () => {
+  it("un pacient sintetic NU este sunat pe telefon, ci simulat", async () => {
+    process.env.DEMO_PATIENT_PHONE = "+40700000001";
+    const { realContactAllowed } = await import("@/lib/voice/context");
+    expect(realContactAllowed("+40700000001")).toBe(true);
+    expect(realContactAllowed("+40 700 000 001")).toBe(true);
+    expect(realContactAllowed("+40700000101")).toBe(false);
+    process.env.ELEVENLABS_API_KEY = "k"; process.env.ELEVENLABS_AGENT_ID = "a"; process.env.ELEVENLABS_AGENT_PHONE_NUMBER_ID = "p";
+    const { startCall } = await import("@/lib/voice/calls");
+    const { call, note } = await startCall("r-002", { mode: "telefon" }); // pacient sintetic, număr fictiv
+    expect(call.mode).toBe("simulat");
+    expect(note).toContain("nu sunăm persoane reale");
+    process.env.ELEVENLABS_API_KEY = ""; delete process.env.ELEVENLABS_AGENT_ID; delete process.env.ELEVENLABS_AGENT_PHONE_NUMBER_ID;
+  });
+});

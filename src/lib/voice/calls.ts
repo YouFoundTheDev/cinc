@@ -3,7 +3,7 @@ import { db, schema } from "../db";
 import { publish } from "../events/bus";
 import { addEvent } from "../referrals/service";
 import { nowDemo } from "../time";
-import { buildDynamicVariables, getCallContext } from "./context";
+import { buildDynamicVariables, getCallContext, realContactAllowed } from "./context";
 import { elevenLabsConfigured, fetchConversation, phoneConfigured, placeOutboundCall, type RemoteConversation } from "./elevenlabs";
 import { audit } from "../audit";
 import { sendPatientSms } from "./sms";
@@ -51,7 +51,11 @@ export async function startCall(referralId: string, opts: { mode?: CallMode; sce
   const open = db.select().from(schema.calls).where(eq(schema.calls.referralId, referralId)).all().find((c) => c.status === "initiat" || c.status === "in_curs");
   if (open) return { call: open, note: "Există deja un apel în curs pentru această trimitere." };
 
-  const { mode, reason } = effectiveMode(opts.mode ?? getCallMode());
+  let { mode, reason } = effectiveMode(opts.mode ?? getCallMode());
+  if (mode === "telefon" && !realContactAllowed(ctx.patient.phone)) {
+    mode = "simulat";
+    reason = "Număr sintetic (nu este în lista permisă): apel simulat, nu sunăm persoane reale";
+  }
   const id = `c-${Date.now().toString(36)}`;
   db.insert(schema.calls).values({
     id, referralId, patientId: ctx.patient.id, mode, status: "initiat", startedAt: nowDemo().toISOString(),
