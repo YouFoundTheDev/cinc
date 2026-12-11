@@ -103,6 +103,12 @@ pnpm tsx scripts/shot.ts / screenshots/x.png [taste]   # screenshot 1920×1080
 - **Audit** (`src/lib/audit.ts`): tabel append-only (triggere SQLite resping UPDATE/DELETE), fiecare intrare = `sha256([seq, ts, cine, rol, acțiune, subiect, scop, date, hash_precedent])`. „Verifică integritatea jurnalului” recalculează tot lanțul și indică intrarea ruptă. Se loghează: login/logout, deschidere fișă, apel, acțiunile agentului (programare, barieră, escaladare), mesaj HL7 primit/respins, vizualizare HL7, validare/respingere, ceas demo, reset. În jurnal intră **doar id-uri și categorii de date, niciodată CNP sau conținut clinic**.
 - `demo:reset` **nu șterge** jurnalul (altfel „append-only” ar fi o minciună). Pentru un jurnal curat înainte de prezentare: `pnpm demo:fresh` (recreează baza de date). Panoul D are „Alterează jurnalul / Restabilește” ca să arăți juriului că verificarea prinde manipularea.
 
+## Videoclip demo (Remotion, `video/`)
+
+- 1920×1080, 30 fps, ~88 s, în română: `video/out/cinc-demo.mp4`. Proiect Remotion separat (`npm`, nu pnpm); detalii în `video/README.md`.
+- Pipeline: `npm run record` (clipuri din aplicația REALĂ, apel AI simulat — nu sună telefoane), `npm run voice` (ElevenLabs TTS, un fișier pe scenă + timpi pe caractere → scenele se potrivesc după voce), `npm run music`, `npm run render`. Subtitrările sunt arse în imagine; cartonul final are „Voce generată cu AI”.
+- `video/public/clips`, `video/out` și `video/node_modules` nu se comit (se regenerează).
+
 ## Rulare demo (sâmbătă, 17:00)
 
 1. `colima start && docker compose up -d` (HAPI pornește în ~60 s) · `pnpm demo:fresh` · **`pnpm build && pnpm start`** (recomandat pentru prezentare: mai rapid și mai stabil decât `pnpm dev`, care s-a oprit o dată în sesiunea de dezvoltare).

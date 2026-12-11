@@ -1,0 +1,54 @@
+[
+  {
+    "name": "c1-panou",
+    "seconds": 7.442,
+    "marks": {}
+  },
+  {
+    "name": "c2-rosu",
+    "seconds": 9.025,
+    "marks": {
+      "clock": 2.511
+    }
+  },
+  {
+    "name": "c3-apel",
+    "seconds": 26.552,
+    "marks": {
+      "click": 3.079,
+      "end": 24.038
+    }
+  },
+  {
+    "name": "c4-programata",
+    "seconds": 7.755,
+    "marks": {}
+  },
+  {
+    "name": "c5-hl7",
+    "seconds": 10.207,
+    "marks": {
+      "med0": 2.371,
+      "med1": 4.364,
+      "med2": 6.327,
+      "doc": 8.295
+    }
+  },
+  {
+    "name": "c6-validare",
+    "seconds": 16.354,
+    "marks": {
+      "review": 2.854,
+      "validate": 8.312,
+      "closed": 8.55,
+      "dashboard": 13.152
+    }
+  },
+  {
+    "name": "c7-audit",
+    "seconds": 7.685,
+    "marks": {
+      "verify": 3.335
+    }
+  }
+]

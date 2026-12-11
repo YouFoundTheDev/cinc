@@ -1,0 +1,175 @@
+[
+  {
+    "id": "s1-problema",
+    "file": "audio/s1-problema.mp3",
+    "duration": 12.251429,
+    "chunks": [
+      {
+        "show": "Din 2027, biletele de trimitere devin electronice.",
+        "start": 0,
+        "end": 4.5
+      },
+      {
+        "show": "Dar electronic nu înseamnă urmărit:",
+        "start": 4.785714285714286,
+        "end": 7.285714285714286
+      },
+      {
+        "show": "medicul nu află dacă pacientul a ajuns la specialist, nici dacă scrisoarea s-a întors.",
+        "start": 7.3928571428571415,
+        "end": 12.214285714285714
+      }
+    ]
+  },
+  {
+    "id": "s2-solutia",
+    "file": "audio/s2-solutia.mp3",
+    "duration": 11.546122,
+    "chunks": [
+      {
+        "show": "CINC închide circuitul, de la biletul de trimitere la scrisoarea medicală.",
+        "start": 0,
+        "end": 6.024107142857142
+      },
+      {
+        "show": "Fiecare trimitere e un punct pe buclă:",
+        "start": 6.047321428571427,
+        "end": 8.678571428571429
+      },
+      {
+        "show": "medicul vede imediat ce cere acțiune.",
+        "start": 8.714285714285714,
+        "end": 11.571428571428571
+      }
+    ]
+  },
+  {
+    "id": "s3-rosu",
+    "file": "audio/s3-rosu.mp3",
+    "duration": 11.337143,
+    "chunks": [
+      {
+        "show": "Doamna Ionescu, 64 de ani, test FIT pozitiv:",
+        "start": 0,
+        "end": 4
+      },
+      {
+        "show": "trimitere urgentă la gastroenterologie, neprogramată după 14 zile.",
+        "start": 4.035714285714285,
+        "end": 9.5
+      },
+      {
+        "show": "CINC o marchează roșu.",
+        "start": 9.535714285714285,
+        "end": 11.285714285714285
+      }
+    ]
+  },
+  {
+    "id": "s4-apel",
+    "file": "audio/s4-apel.mp3",
+    "duration": 13.531429,
+    "chunks": [
+      {
+        "show": "Cu un clic, un agent vocal AI sună pacienta.",
+        "start": 0,
+        "end": 3.714285714285714
+      },
+      {
+        "show": "Se prezintă ca asistent AI și nu dă sfaturi medicale.",
+        "start": 3.7857142857142856,
+        "end": 7.714285714285714
+      },
+      {
+        "show": "I s-a dat loc peste trei luni;",
+        "start": 7.785714285714286,
+        "end": 9.857142857142856
+      },
+      {
+        "show": "agentul găsește unul în 5 zile și o programează.",
+        "start": 10.035714285714285,
+        "end": 13.499999999999998
+      }
+    ]
+  },
+  {
+    "id": "s5-programata",
+    "file": "audio/s5-programata.mp3",
+    "duration": 4.91102,
+    "chunks": [
+      {
+        "show": "Panoul se actualizează live:",
+        "start": 0,
+        "end": 2.071428571428571
+      },
+      {
+        "show": "trimiterea e programată, în urmărire.",
+        "start": 2.1071428571428568,
+        "end": 4.857142857142857
+      }
+    ]
+  },
+  {
+    "id": "s6-hl7",
+    "file": "audio/s6-hl7.mp3",
+    "duration": 10.266122,
+    "chunks": [
+      {
+        "show": "Spitalul trimite mesajul HL7;",
+        "start": 0,
+        "end": 3.2857142857142856
+      },
+      {
+        "show": "CINC îl transformă în resurse FHIR",
+        "start": 3.321428571428571,
+        "end": 5.5
+      },
+      {
+        "show": "și pregătește rezumatul: diagnostic nou, medicație schimbată.",
+        "start": 5.642857142857142,
+        "end": 10.214285714285714
+      }
+    ]
+  },
+  {
+    "id": "s7-validare",
+    "file": "audio/s7-validare.mp3",
+    "duration": 6.687347,
+    "chunks": [
+      {
+        "show": "Medicul validează și circuitul se închide:",
+        "start": 0,
+        "end": 3.142857142857143
+      },
+      {
+        "show": "de la bilet la scrisoare, în 21 de zile.",
+        "start": 3.1785714285714284,
+        "end": 6.642857142857142
+      }
+    ]
+  },
+  {
+    "id": "s8-audit",
+    "file": "audio/s8-audit.mp3",
+    "duration": 4.04898,
+    "chunks": [
+      {
+        "show": "Totul rămâne într-un jurnal de audit, legat prin hash.",
+        "start": 0,
+        "end": 4
+      }
+    ]
+  },
+  {
+    "id": "s9-final",
+    "file": "audio/s9-final.mp3",
+    "duration": 4.623673,
+    "chunks": [
+      {
+        "show": "CINC. Circuit închis pentru fiecare trimitere.",
+        "start": 0,
+        "end": 4.642857142857142
+      }
+    ]
+  }
+]

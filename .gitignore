@@ -48,3 +48,9 @@ next-env.d.ts
 /tests/e2e/.auth/
 /test-results/
 /playwright-report/
+
+# video
+/video/node_modules/
+/video/out/
+/video/public/clips/
+/video/.cache/
