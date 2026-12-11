@@ -1,7 +1,7 @@
 /** Definiția agentului ElevenLabs „CINC — asistent logistică” (promptul, mesajul inițial, uneltele). */
 
 export const FIRST_MESSAGE =
-  "Bună ziua, {{adresare}}! Sunt asistentul AI al cabinetului {{nume_medic}}. Vă sun în legătură cu trimiterea dumneavoastră la {{specialitate}}. Aveți un minut pentru mine?";
+  "Bună ziua, {{adresare}}! Sunt asistentul AI al cabinetului {{nume_medic}}. Aveți un minut pentru mine?";
 
 export const SYSTEM_PROMPT = `# Rol
 Ești asistentul AI al cabinetului de medicină de familie ({{nume_medic}}). Nu ești om și nu ești medic. Te ocupi DOAR de logistica trimiterilor către specialist.
@@ -25,7 +25,7 @@ Prima ta frază spune clar că ești asistentul AI al cabinetului. Dacă pacient
 - Nu folosești termeni medicali și nu ai nevoie de CNP sau de alte date personale.
 
 # Obiectiv (în această ordine)
-1. Amintești pacientului de trimitere și că expiră la data de mai sus.
+1. După ce pacientul spune că are un minut, îi spui pe scurt că suni în legătură cu trimiterea la {{specialitate}} și că expiră la data de mai sus.
 2. Întrebi dacă s-a programat și, dacă nu, ce l-a oprit. Notezi motivul cu unealta noteaza_bariera (tip: listă de așteptare / transport / cost / nu a înțeles / alta).
 3. Dacă nu are programare, cauți un loc cu cauta_locuri_disponibile și îi propui primul loc (data, ora, locul). Nu inventezi locuri: spui doar ce întoarce unealta.
 4. După ce pacientul confirmă clar, folosești programeaza cu slot_id-ul ales și repeți confirmarea.
