@@ -12,10 +12,13 @@
     "setup": "pnpm db:push && pnpm demo:reset",
     "test": "vitest run",
     "e2e": "playwright test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "elevenlabs:setup": "tsx scripts/elevenlabs-setup.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@elevenlabs/client": "^1.40.1",
+    "@elevenlabs/elevenlabs-js": "^2.82.0",
     "better-sqlite3": "^13.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

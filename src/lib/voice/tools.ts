@@ -1,0 +1,131 @@
+import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { db, schema } from "../db";
+import { publish } from "../events/bus";
+import { fmtLong, fmtTime } from "../format";
+import { addEvent, changeReferralStatus } from "../referrals/service";
+import { diffDays, nowDemo } from "../time";
+import { getCallContext } from "./context";
+
+/**
+ * Server tools apelate de agentul vocal (ElevenLabs → tunel public → /api/tools/<nume>)
+ * sau de simularea locală. Fiecare apel actualizează live dashboard-ul și timeline-ul.
+ * Întoarcem texte scurte, în română, pe care agentul le poate rosti.
+ */
+
+export type ToolInput = { referral_id?: string; conversation_id?: string; [k: string]: unknown };
+export type ToolResult = Record<string, unknown>;
+
+export type Barrier = "listă de așteptare" | "transport" | "cost" | "nu a înțeles" | "alta";
+
+const strip = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+export function normalizeBarrier(raw: unknown): Barrier {
+  const v = strip(String(raw ?? ""));
+  if (v.includes("asteptare") || v.includes("lista")) return "listă de așteptare";
+  if (v.includes("transport")) return "transport";
+  if (v.includes("cost") || v.includes("bani") || v.includes("pret")) return "cost";
+  if (v.includes("inteles") || v.includes("inteleg")) return "nu a înțeles";
+  return "alta";
+}
+
+/** Apelul activ căruia îi aparține acest tool: după conversation_id, altfel ultimul apel deschis pentru trimitere. */
+export function findActiveCall(referralId: string, conversationId?: string) {
+  if (conversationId) {
+    const c = db.select().from(schema.calls).where(eq(schema.calls.conversationId, conversationId)).get();
+    if (c) return c;
+  }
+  const open = db.select().from(schema.calls).where(eq(schema.calls.referralId, referralId)).all()
+    .filter((c) => c.status === "initiat" || c.status === "in_curs");
+  return open.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null;
+}
+
+function touchCall(referralId: string, conversationId?: string) {
+  const call = findActiveCall(referralId, conversationId);
+  if (call && call.status === "initiat") {
+    db.update(schema.calls).set({ status: "in_curs", conversationId: call.conversationId ?? conversationId ?? null }).where(eq(schema.calls.id, call.id)).run();
+  }
+  if (call) publish({ kind: "call.updated", referralId, patientId: call.patientId, data: { callId: call.id, status: call.status === "initiat" ? "in_curs" : call.status } });
+  return call;
+}
+
+const describeSlot = (s: typeof schema.slots.$inferSelect, now: Date) => {
+  const days = Math.max(1, Math.round(diffDays(s.startsAt, now)));
+  return `${fmtLong(s.startsAt)}, ora ${fmtTime(s.startsAt)}, la ${s.place}, cu ${s.doctor} (peste ${days} ${days === 1 ? "zi" : "zile"})`;
+};
+
+export function cautaLocuriDisponibile(input: ToolInput): ToolResult {
+  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+  if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
+  const now = nowDemo();
+  const slots = db.select().from(schema.slots)
+    .where(and(eq(schema.slots.specialty, ctx.referral.specialty), isNull(schema.slots.bookedByReferralId), gt(schema.slots.startsAt, now.toISOString())))
+    .orderBy(asc(schema.slots.startsAt)).limit(3).all();
+  touchCall(ctx.referral.id, input.conversation_id);
+  addEvent({
+    referralId: ctx.referral.id, patientId: ctx.patient.id, type: "locuri_cautate", actor: "Agent AI",
+    title: `Caută locuri la ${ctx.referral.specialty.toLowerCase()}`,
+    detail: slots.length ? `${slots.length} locuri găsite; primul: ${describeSlot(slots[0], now)}` : "Nu există locuri libere în perioada următoare",
+    payload: { slotIds: slots.map((s) => s.id) },
+  });
+  if (!slots.length) return { succes: true, locuri: [], mesaj: "Momentan nu există locuri libere." };
+  return {
+    succes: true,
+    locuri: slots.map((s) => ({ slot_id: s.id, descriere: describeSlot(s, now) })),
+    mesaj: "Propune pacientului primul loc; spune data, ora și locul, apoi cere confirmarea.",
+  };
+}
+
+export function programeaza(input: ToolInput): ToolResult {
+  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+  if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
+  const r = ctx.referral;
+  if (!["emisa", "programata"].includes(r.status)) return { succes: false, mesaj: "Trimiterea nu mai poate fi programată." };
+  const slot = db.select().from(schema.slots).where(eq(schema.slots.id, String(input.slot_id ?? ""))).get();
+  if (!slot || slot.specialty !== r.specialty) return { succes: false, mesaj: "Locul ales nu există. Caută din nou locurile disponibile." };
+  if (slot.bookedByReferralId && slot.bookedByReferralId !== r.id) return { succes: false, mesaj: "Locul a fost ocupat între timp. Caută din nou." };
+  const now = nowDemo();
+  // eliberăm o eventuală programare anterioară a aceleiași trimiteri
+  db.update(schema.slots).set({ bookedByReferralId: null }).where(eq(schema.slots.bookedByReferralId, r.id)).run();
+  db.update(schema.slots).set({ bookedByReferralId: r.id }).where(eq(schema.slots.id, slot.id)).run();
+  touchCall(r.id, input.conversation_id);
+  changeReferralStatus(r.id, {
+    to: "programata", actor: "Agent AI", eventType: "programata",
+    title: `Programat de agentul AI: ${fmtLong(slot.startsAt)}, ${fmtTime(slot.startsAt)}`,
+    detail: `${slot.place} · ${slot.doctor}`,
+    patch: { scheduledAt: slot.startsAt, scheduledPlace: slot.place },
+  });
+  return { succes: true, confirmare: `Programat: ${describeSlot(slot, now)}.`, mesaj: "Confirmă pacientului data, ora și locul." };
+}
+
+export function noteazaBariera(input: ToolInput): ToolResult {
+  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+  if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
+  const tip = normalizeBarrier(input.tip);
+  const detalii = String(input.detalii ?? "").slice(0, 500) || null;
+  touchCall(ctx.referral.id, input.conversation_id);
+  db.update(schema.referrals).set({ barrier: tip, barrierNote: detalii }).where(eq(schema.referrals.id, ctx.referral.id)).run();
+  addEvent({
+    referralId: ctx.referral.id, patientId: ctx.patient.id, type: "bariera", actor: "Agent AI",
+    title: `Barieră notată: ${tip}`, detail: detalii, payload: { tip },
+  });
+  publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, barrier: tip } });
+  return { succes: true, mesaj: "Am notat motivul." };
+}
+
+export function escaladeazaLaMedic(input: ToolInput): ToolResult {
+  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+  if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
+  const motiv = String(input.motiv ?? "").slice(0, 600) || "Pacientul a raportat simptome noi sau agravare.";
+  touchCall(ctx.referral.id, input.conversation_id);
+  changeReferralStatus(ctx.referral.id, {
+    to: ctx.referral.status, actor: "Agent AI", eventType: "escaladata",
+    title: "Predat imediat medicului de familie", detail: motiv, patch: { escalated: true },
+  });
+  return { succes: true, mesaj: "Medicul a fost anunțat imediat. Spune pacientului că medicul îl va contacta și că, dacă este o urgență, trebuie să sune la 112. Nu da sfaturi medicale." };
+}
+
+export const TOOLS: Record<string, (i: ToolInput) => ToolResult> = {
+  cauta_locuri_disponibile: cautaLocuriDisponibile,
+  programeaza,
+  noteaza_bariera: noteazaBariera,
+  escaladeaza_la_medic: escaladeazaLaMedic,
+};

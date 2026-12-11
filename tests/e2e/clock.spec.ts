@@ -21,7 +21,7 @@ test("tasta D deschide panoul; +14 zile aprinde alerta ROȘIE live pe cardul dne
   await expect(card).toContainText("neprogramată de 14 zile");
   await expect(page.getByTestId("clock-chip")).toContainText("ziua +14");
   // roșul urcă primul în coloană
-  await expect(page.getByTestId("col-emisa").locator("a").first()).toHaveAttribute("data-level", "rosu");
+  await expect(page.getByTestId("col-emisa").locator("[data-testid^=card-]").first()).toHaveAttribute("data-level", "rosu");
   await page.screenshot({ path: "screenshots/faza2-alerta-rosie.png" });
 });
 

@@ -81,6 +81,13 @@ pnpm tsx scripts/shot.ts / screenshots/x.png [taste]   # screenshot 1920×1080
 - HAPI: ID-uri deterministe (Patient `p-001`, ServiceRequest `sr-001`, Task `t-001`), resurse scrise cu PUT într-un Bundle transaction; `demo:reset` rescrie tot și șterge resursele derivate din fluxul HL7 (`derivedResourceUrls`). Dacă HAPI e oprit, aplicația rămâne funcțională (SQLite = starea dashboard-ului).
 - Skill-uri în proiect: `.claude/skills/frontend-design`, `.claude/skills/webapp-testing`, `.agents/skills/*` (ElevenLabs).
 
+## Agent vocal — cum e construit (faza 3)
+
+- `src/lib/voice/`: `tools.ts` (4 server tools, apelate de ElevenLabs prin `/api/tools/<nume>` cu antet `x-cinc-secret`), `calls.ts` (ciclul apelului: telefon / browser / simulat), `simulated.ts` (apel scriptat, folosit când lipsesc cheile — **mock**), `elevenlabs.ts` (outbound Twilio, signed URL, citire conversație), `sms.ts`, `agent-config.ts` (prompt RO + definiții tools).
+- Fără chei ElevenLabs/Twilio → modul efectiv devine `simulat` automat. `SIM_SPEED` accelerează simularea (testele e2e folosesc 5; `0` = instant în Vitest).
+- Webhook post-apel: `/api/webhooks/elevenlabs`, verificare HMAC proprie (aceeași schemă ca SDK). Transcript „aproape live” prin polling la `conversations.get` (telefon) sau transcript live din web SDK (browser).
+- **Netestat cu chei reale** (nu aveam chei în sesiunea de dezvoltare): apelul outbound Twilio, `pnpm elevenlabs:setup`, web SDK. Codul e verificat la tip față de SDK-ul oficial; de rulat o probă înainte de demo.
+
 ## Decizii de interpretare a regulilor de alertă
 
 - ROȘU / GALBEN / VERDE exact ca în cerință, **plus**: o trimitere urgentă sau oncologică care a fost programată dar nu e încă efectuată rămâne **GALBEN („în urmărire”)** până la închiderea circuitului — așa cere scenariul demo (roșu → programată → galben → verde).

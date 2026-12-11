@@ -1,10 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarPlus, FileCode2, Headphones, Presentation, RotateCcw, X } from "lucide-react";
+import { CalendarPlus, FileCode2, Headphones, Phone, Presentation, RotateCcw, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type DemoState = { clockOffsetDays: number; now: string; fhir: boolean };
+type CallModeState = { requested: "telefon" | "browser" | "simulat"; effective: { mode: string; reason?: string } };
 
 function isTyping(t: EventTarget | null) {
   const el = t as HTMLElement | null;
@@ -16,11 +17,15 @@ export function DemoControls() {
   const [open, setOpen] = useState(false);
   const [presentation, setPresentation] = useState(false);
   const [state, setState] = useState<DemoState | null>(null);
+  const [callMode, setCallMode] = useState<CallModeState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    try { setState(await (await fetch("/api/demo/state", { cache: "no-store" })).json()); } catch { /* offline */ }
+    try {
+      setState(await (await fetch("/api/demo/state", { cache: "no-store" })).json());
+      setCallMode(await (await fetch("/api/calls", { cache: "no-store" })).json());
+    } catch { /* offline */ }
   }, []);
 
   useEffect(() => {
@@ -46,10 +51,10 @@ export function DemoControls() {
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reîncarcăm starea demo la deschiderea panoului
   useEffect(() => { if (open) refresh(); }, [open, refresh]);
 
-  const run = async (label: string, url: string, body?: unknown, doneNote?: (j: Record<string, unknown>) => string) => {
+  const run = async (label: string, url: string, body?: unknown, doneNote?: (j: Record<string, unknown>) => string, method = "POST") => {
     setBusy(label); setNote(null);
     try {
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+      const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
       const json = await res.json();
       setNote(res.ok ? (doneNote ? doneNote(json) : "Gata.") : `Eroare: ${json.error ?? res.status}`);
     } catch (e) { setNote(`Eroare: ${(e as Error).message}`); }
@@ -91,7 +96,25 @@ export function DemoControls() {
               </div>
 
               <PanelButton testId="demo-hl7" icon={FileCode2} disabled>Trimite mesajul HL7 de externare</PanelButton>
-              <PanelButton testId="demo-fallback" icon={Headphones} disabled>Comută pe fallback browser</PanelButton>
+              <div>
+                <div className="mb-2 flex items-baseline justify-between text-sm">
+                  <span className="flex items-center gap-1.5 font-medium"><Headphones className="size-4" aria-hidden />Apel „Sună pacientul”</span>
+                  <span className="text-white/70" data-testid="call-mode-effective">{callMode ? `efectiv: ${callMode.effective.mode}` : "…"}</span>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(["telefon", "browser", "simulat"] as const).map((m) => (
+                    <PanelButton key={m} testId={`call-mode-${m}`} active={callMode?.requested === m} disabled={!!busy}
+                      onClick={() => run(`mode-${m}`, "/api/calls", { mode: m }, () => `Mod apel: ${m}`, "PUT")}>
+                      {m === "telefon" ? "Telefon" : m === "browser" ? "Browser" : "Simulat"}
+                    </PanelButton>
+                  ))}
+                </div>
+                {callMode?.effective.reason && <p className="mt-1.5 text-xs text-white/55">{callMode.effective.reason}</p>}
+                <PanelButton testId="demo-call-symptoms" icon={Phone} disabled={!!busy}
+                  onClick={() => run("symptoms", "/api/calls", { referralId: "r-001", mode: "simulat", scenario: "escaladare" }, () => "Apel simulat: simptome noi → medic")}>
+                  Simulează apel cu simptome noi
+                </PanelButton>
+              </div>
               <PanelButton testId="demo-reset" icon={RotateCcw} tone="danger" disabled={!!busy} onClick={() => run("reset", "/api/demo/reset", undefined, (j) => `Resetat în ${j.ms} ms`)}>Reset demo</PanelButton>
             </div>
 
@@ -106,15 +129,15 @@ export function DemoControls() {
   );
 }
 
-function PanelButton({ children, onClick, disabled, icon: Icon, tone, testId }: {
-  children: React.ReactNode; onClick?: () => void; disabled?: boolean; icon?: React.ComponentType<{ className?: string }>; tone?: "danger"; testId?: string;
+function PanelButton({ children, onClick, disabled, icon: Icon, tone, testId, active }: {
+  children: React.ReactNode; onClick?: () => void; disabled?: boolean; icon?: React.ComponentType<{ className?: string }>; tone?: "danger"; testId?: string; active?: boolean;
 }) {
   return (
     <button
       type="button" onClick={onClick} disabled={disabled} data-testid={testId}
       className={cn(
         "flex w-full items-center justify-center gap-2 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-        tone === "danger" ? "bg-rosu/90 text-white hover:bg-rosu" : "bg-white/10 text-white hover:bg-white/20",
+        tone === "danger" ? "bg-rosu/90 text-white hover:bg-rosu" : active ? "bg-[#5FD0C4] text-ink" : "bg-white/10 text-white hover:bg-white/20",
       )}
     >
       {Icon && <Icon className="size-4" />}{children}

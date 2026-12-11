@@ -15,7 +15,7 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "pnpm dev",
+    command: "SIM_SPEED=5 pnpm dev",
     url: "http://localhost:3000",
     reuseExistingServer: true,
     timeout: 120_000,

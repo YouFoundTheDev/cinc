@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it } from "vitest";
+
+process.env.DATABASE_PATH = "./data/test-voice.db";
+process.env.SIM_SPEED = "0";
+process.env.ELEVENLABS_API_KEY = "";
+const BASE = new Date();
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+beforeEach(async () => {
+  const { sqlite } = await import("@/lib/db");
+  const { migrateForTests } = await import("./helpers");
+  migrateForTests(sqlite);
+  const { seedDatabase } = await import("@/lib/seed");
+  seedDatabase(BASE);
+  const { setClockOffsetDays } = await import("@/lib/time");
+  setClockOffsetDays(14);
+});
+
+describe("server tools", () => {
+  it("cauta_locuri_disponibile întoarce locuri viitoare la specialitatea trimiterii, cel mai devreme primul (ziua +19)", async () => {
+    const { TOOLS } = await import("@/lib/voice/tools");
+    const r = TOOLS.cauta_locuri_disponibile({ referral_id: "r-001" }) as { locuri: { slot_id: string; descriere: string }[] };
+    expect(r.locuri.length).toBe(3);
+    expect(r.locuri[0].slot_id).toBe("s-gas-19");
+    expect(r.locuri[0].descriere).toContain("peste 5 zile");
+  });
+
+  it("programeaza mută trimiterea în „programată”, ocupă locul și refuză dublarea", async () => {
+    const { TOOLS } = await import("@/lib/voice/tools");
+    const { db, schema } = await import("@/lib/db");
+    const ok = TOOLS.programeaza({ referral_id: "r-001", slot_id: "s-gas-19" });
+    expect(ok.succes).toBe(true);
+    const ref = db.select().from(schema.referrals).all().find((r) => r.id === "r-001")!;
+    expect(ref.status).toBe("programata");
+    expect(ref.scheduledPlace).toBe("Ambulatoriul Clinic Central");
+    const again = TOOLS.programeaza({ referral_id: "r-002", slot_id: "s-gas-19" });
+    expect(again.succes).toBe(false);
+  });
+
+  it("noteaza_bariera normalizează tipul (cu sau fără diacritice)", async () => {
+    const { normalizeBarrier } = await import("@/lib/voice/tools");
+    expect(normalizeBarrier("lista de asteptare")).toBe("listă de așteptare");
+    expect(normalizeBarrier("Transport")).toBe("transport");
+    expect(normalizeBarrier("nu a inteles")).toBe("nu a înțeles");
+    expect(normalizeBarrier("altceva")).toBe("alta");
+  });
+
+  it("escaladeaza_la_medic face trimiterea ROȘIE și o marchează escaladată", async () => {
+    const { TOOLS } = await import("@/lib/voice/tools");
+    const { getBoard } = await import("@/lib/referrals/queries");
+    TOOLS.escaladeaza_la_medic({ referral_id: "r-002", motiv: "durere nouă" });
+    const item = getBoard().items.find((i) => i.id === "r-002")!;
+    expect(item.escalated).toBe(true);
+    expect(item.alert.level).toBe("rosu");
+  });
+
+  it("endpoint-ul de tools cere secretul partajat", async () => {
+    process.env.TOOLS_SHARED_SECRET = "s3cret";
+    const { toolsAuthorized } = await import("@/lib/voice/auth");
+    expect(toolsAuthorized(new Request("http://x", { headers: { "x-cinc-secret": "s3cret" } }))).toBe(true);
+    expect(toolsAuthorized(new Request("http://x", { headers: { "x-cinc-secret": "gresit" } }))).toBe(false);
+    expect(toolsAuthorized(new Request("http://x"))).toBe(false);
+    delete process.env.TOOLS_SHARED_SECRET;
+  });
+});
+
+describe("apel simulat (mock fără chei)", () => {
+  it("fluxul complet: barieră → caută → programează → rezumat în fișă", async () => {
+    const { startCall, getCall } = await import("@/lib/voice/calls");
+    const { getPatientFile } = await import("@/lib/referrals/queries");
+    const { call, note } = await startCall("r-001", { mode: "telefon" }); // fără chei → cade pe simulare
+    expect(note).toContain("simulat");
+    expect(call.mode).toBe("simulat");
+    await wait(300);
+    const done = getCall(call.id)!;
+    expect(done.status).toBe("incheiat");
+    expect(done.summary).toContain("listă de așteptare");
+    expect(done.transcript!.length).toBeGreaterThan(8);
+    expect(done.transcript![0].text).toContain("asistentul AI"); // se prezintă din prima replică
+    const file = getPatientFile("p-001")!.referrals[0];
+    expect(file.status).toBe("programata");
+    const types = file.events.map((e) => e.type);
+    for (const t of ["apel_initiat", "bariera", "locuri_cautate", "programata", "apel_incheiat"]) expect(types).toContain(t);
+    expect(file.alert.level).toBe("galben");
+  });
+
+  it("scenariul cu simptome predă cazul medicului, fără programare", async () => {
+    const { startCall, getCall } = await import("@/lib/voice/calls");
+    const { getBoard } = await import("@/lib/referrals/queries");
+    const { call } = await startCall("r-001", { mode: "simulat", scenario: "escaladare" });
+    await wait(300);
+    expect(getCall(call.id)!.status).toBe("incheiat");
+    const item = getBoard().items.find((i) => i.id === "r-001")!;
+    expect(item.status).toBe("emisa");
+    expect(item.escalated).toBe(true);
+    expect(item.alert.level).toBe("rosu");
+  });
+});

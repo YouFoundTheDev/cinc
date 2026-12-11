@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { fmtDayMonth, fmtDateTime } from "@/lib/format";
 import type { BoardItem } from "@/lib/referrals/queries";
 import { AlertBadge, PriorityChip } from "./alert-badge";
+import { CallButton } from "./call-button";
 
 function dateLine(i: BoardItem): string {
   switch (i.status) {
@@ -26,13 +27,12 @@ export function ReferralCard({ item, flash, compact }: { item: BoardItem; flash?
       transition={{ type: "spring", stiffness: 380, damping: 34, mass: 0.9 }}
       className={cn("relative", flash && "animate-flash rounded-xl")}
     >
-      <Link
-        href={`/pacient/${item.patientId}`}
+      <div
         data-testid={`card-${item.id}`}
         data-level={level}
         data-status={item.status}
         className={cn(
-          "group relative block overflow-hidden rounded-xl border bg-hartie py-3 pl-5 pr-4 transition-shadow hover:shadow-md focus-visible:shadow-md",
+          "group relative overflow-hidden rounded-xl border bg-hartie py-3 pl-5 pr-4 transition-shadow focus-within:shadow-md hover:shadow-md",
           level === "rosu" ? "border-rosu/60 animate-pulso-rosu" : "border-border",
         )}
       >
@@ -46,17 +46,28 @@ export function ReferralCard({ item, flash, compact }: { item: BoardItem; flash?
         />
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate font-heading text-[1.15rem] font-semibold leading-tight text-ink">{item.patientName}</div>
+            <Link href={`/pacient/${item.patientId}`} className="block truncate font-heading text-[1.15rem] font-semibold leading-tight text-ink after:absolute after:inset-0 after:content-['']">
+              {item.patientName}
+            </Link>
             <div className="mt-0.5 text-sm text-muted-foreground">{item.age} ani · <span className="font-medium text-ink/80">{item.specialty}</span></div>
           </div>
           <PriorityChip priority={item.priority} />
         </div>
         {!compact && <p className="mt-2 line-clamp-2 text-[0.9rem] leading-snug text-ink/80">{item.reason}</p>}
-        <div className="mt-2.5 flex flex-col gap-1.5">
-          <AlertBadge item={item} className="w-fit" />
-          <div className="truncate text-[0.8125rem] text-muted-foreground" data-secondary>{dateLine(item)}</div>
+        <div className="mt-2.5 flex items-end justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <AlertBadge item={item} className="w-fit" />
+            <div className="truncate text-[0.8125rem] text-muted-foreground" data-secondary>{dateLine(item)}</div>
+          </div>
+          {!compact && (item.status === "emisa" || item.status === "programata") && (
+            <CallButton
+              referralId={item.id}
+              urgent={level === "rosu"}
+              className={cn("shrink-0", level !== "rosu" && "absolute bottom-3 right-3 opacity-0 shadow-md transition-opacity focus-visible:opacity-100 group-hover:opacity-100")}
+            />
+          )}
         </div>
-      </Link>
+      </div>
     </motion.div>
   );
 }

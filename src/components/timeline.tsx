@@ -8,7 +8,7 @@ import type { schema } from "@/lib/db";
 
 type Ev = typeof schema.events.$inferSelect;
 
-const ICONS: Record<string, { icon: LucideIcon; tone: string; label: string }> = {
+export const ICONS: Record<string, { icon: LucideIcon; tone: string; label: string }> = {
   emisa: { icon: FileOutput, tone: "bg-albastru-soft text-albastru", label: "Emitere" },
   alerta: { icon: Siren, tone: "bg-rosu-soft text-rosu", label: "Alertă" },
   apel_initiat: { icon: Phone, tone: "bg-accent text-bucla", label: "Apel" },

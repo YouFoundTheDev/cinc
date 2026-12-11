@@ -10,6 +10,7 @@ export type AlertInput = {
   issuedAt: string;
   expiresAt: string;
   performedAt: string | null;
+  escalated?: boolean;
 };
 
 export type Alert = { level: AlertLevel; reason: string; code: string };
@@ -29,6 +30,10 @@ const zile = (n: number) => plural(n, "zi", "zile");
  *  VERDE  = circuit închis
  */
 export function computeAlert(r: AlertInput, now: Date): Alert {
+  // Predat medicului de agentul vocal (simptome noi / agravare) → ROȘU până la închiderea circuitului
+  if (r.escalated && (r.status === "emisa" || r.status === "programata" || r.status === "efectuata")) {
+    return { level: "rosu", reason: "Predat medicului · simptome raportate de pacient", code: "escaladata" };
+  }
   switch (r.status) {
     case "scrisoare_primita":
       return { level: "verde", reason: "Circuit închis", code: "inchis" };

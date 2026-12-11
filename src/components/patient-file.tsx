@@ -7,6 +7,7 @@ import type { PatientFileData } from "@/lib/referrals/queries";
 import { fmtDate } from "@/lib/format";
 import { AppHeader } from "./app-header";
 import { AlertBadge, PriorityChip } from "./alert-badge";
+import { CallButton } from "./call-button";
 import { LoopMark } from "./loop-mark";
 import { STAGES, STATUS_LABEL } from "./stages";
 import { Timeline } from "./timeline";
@@ -57,7 +58,10 @@ export function PatientFile({ initial }: { initial: PatientFileData }) {
                     </h2>
                     <p className="mt-1 text-ink/75">{r.reason}</p>
                   </div>
-                  <AlertBadge item={r} />
+                  <div className="flex flex-col items-end gap-2">
+                    <AlertBadge item={r} />
+                    {(r.status === "emisa" || r.status === "programata") && <CallButton referralId={r.id} urgent={r.alert.level === "rosu"} />}
+                  </div>
                 </header>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
                   {["emisa", "programata", "efectuata", "scrisoare_primita"].includes(r.status) ? <Stepper status={r.status} /> : <span className="text-sm font-medium text-grafit">Stare: {STATUS_LABEL[r.status]}</span>}
