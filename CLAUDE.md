@@ -104,7 +104,7 @@ pnpm tsx scripts/shot.ts / screenshots/x.png [taste]   # screenshot 1920×1080
 
 ## Rulare demo (sâmbătă, 17:00)
 
-1. `colima start && docker compose up -d` (HAPI pornește în ~60 s) · `pnpm demo:fresh` · `pnpm dev` (opțional `pnpm build && pnpm start` pentru viteză).
+1. `colima start && docker compose up -d` (HAPI pornește în ~60 s) · `pnpm demo:fresh` · **`pnpm build && pnpm start`** (recomandat pentru prezentare: mai rapid și mai stabil decât `pnpm dev`, care s-a oprit o dată în sesiunea de dezvoltare).
 2. Login medic. Tasta **P** = mod prezentare, **D** = panou demo.
 3. Fir roșu: D → **+14 zile** (apare alerta roșie pe dna Ionescu) → **Sună pacientul** → apelul programează → D → **+7 zile** → D → **Trimite mesajul HL7** → ecranul HL7|FHIR → **Revizuiește și validează** → **Validează** → circuit închis.
 4. Plan B telefonie: D → Browser (microfonul laptopului) sau Simulat. „Simulează apel cu simptome noi” arată predarea către medic; „pacientul nu răspunde” arată SMS-ul.
