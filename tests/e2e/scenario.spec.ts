@@ -49,7 +49,8 @@ test("SCENARIUL DEMO COMPLET: roșu → apel AI → galben → HL7 → FHIR → 
   await page.getByRole("link", { name: /Scrisoare/ }).first().click();
 
   // 4) rezumat „Ce s-a schimbat” → medicul validează
-  await expect(page.getByTestId("hl7-summary-line")).toContainText("Diagnostic nou", { timeout: 20_000 });
+  // rezumatul poate veni de la Claude (OpenRouter) sau local: așteptăm să fie gata, indiferent de formulare
+  await expect(page.getByTestId("hl7-review")).toBeEnabled({ timeout: 90_000 });
   await page.getByTestId("hl7-review").click();
   const dlg = page.getByTestId("summary-dialog");
   await expect(dlg.getByTestId("summary-dx")).toContainText("Polip al colonului");

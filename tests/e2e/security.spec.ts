@@ -56,7 +56,8 @@ test.describe("asistentă", () => {
     await page.goto(`/hl7/${letterId}`);
     await expect(page.getByTestId("user-role")).toHaveText("asistentă medicală");
     await expect(page.getByRole("link", { name: "Jurnal de audit" })).toHaveCount(0);
-    await expect(page.getByTestId("hl7-summary-line")).toContainText("Diagnostic nou", { timeout: 20_000 });
+    // rezumatul poate veni de la Claude (OpenRouter) sau local: așteptăm să fie gata, indiferent de formulare
+  await expect(page.getByTestId("hl7-review")).toBeEnabled({ timeout: 90_000 });
     await page.getByTestId("hl7-review").click();
     await expect(page.getByTestId("summary-readonly")).toBeVisible();
     await expect(page.getByTestId("summary-validate")).toBeDisabled();
@@ -76,7 +77,8 @@ test("jurnal de audit: înregistrează deschiderea fișei, apelul, mesajul HL7 �
   await request.post("/api/calls", { data: { referralId: "r-001", mode: "simulat" } });
   const hl7 = await (await request.post("/api/demo/hl7", { data: { referralId: "r-001" } })).json();
   await page.goto(`/hl7/${hl7.letterId}`);
-  await expect(page.getByTestId("hl7-summary-line")).toContainText("Diagnostic nou", { timeout: 20_000 });
+  // rezumatul poate veni de la Claude (OpenRouter) sau local: așteptăm să fie gata, indiferent de formulare
+  await expect(page.getByTestId("hl7-review")).toBeEnabled({ timeout: 90_000 });
   await page.getByTestId("hl7-review").click();
   const [vr] = await Promise.all([page.waitForResponse((r) => r.url().includes("/validate")), page.getByTestId("summary-validate").click()]);
   expect(vr.status(), await vr.text()).toBe(200);
