@@ -32,3 +32,18 @@ Fără chei, „Sună pacientul” rulează un **apel simulat** (același flux, 
 6. Opțional SMS real: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` (altfel SMS-ul este simulat în timeline).
 
 Dacă telefonia pică în demo: tasta **D** → „Browser” (același agent, microfonul laptopului) sau „Simulat”.
+
+## Scenariul demo
+
+Dna **Elena Ionescu** (64 de ani, test FIT pozitiv) → trimitere urgentă la gastroenterologie → ziua +14, neprogramată, **alertă roșie** → **apel AI**: i s-a dat loc peste 3 luni → agentul găsește loc în 5 zile și o programează (**galben**) → ziua +21 sosește **HL7 v2** (ADT^A03 + MDM^T02) → resurse **FHIR** + rezumat „Ce s-a schimbat” (Claude) → medicul validează → **verde, circuit închis**.
+
+Taste: **D** panou demo (reset, ceas +1/+7/+14, HL7, fallback browser) · **P** mod prezentare.
+`pnpm demo:reset` readuce totul la starea inițială în ~1–2 s.
+
+## Securitate și conformitate
+
+Doar date sintetice (CNP marcate „SINTETIC”, cifră de control invalidă intenționat) · roluri medic/asistentă · jurnal de audit append-only înlănțuit prin hash, cu verificare de integritate · secrete doar în `.env` (ignorat de git; `.env.example` cu chei goale).
+
+## Teste
+
+`pnpm test` (Vitest: alerte, apel simulat, webhook, HL7, audit, sesiuni) · `pnpm e2e` (Playwright, 1920×1080, include scenariul demo complet).

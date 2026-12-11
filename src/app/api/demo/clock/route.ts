@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { audit } from "@/lib/audit";
+import { getSession } from "@/lib/auth/server";
 import { runAlertTick } from "@/lib/alerts-engine";
 import { publish } from "@/lib/events/bus";
 import { getClockOffsetDays, setClockOffsetDays } from "@/lib/time";
@@ -16,5 +18,7 @@ export async function POST(req: Request) {
   setClockOffsetDays(next);
   publish({ kind: "clock.changed", data: { offsetDays: next } });
   const result = runAlertTick();
+  const s = await getSession();
+  audit({ actor: s?.n ?? "necunoscut", role: s?.r ?? "necunoscut", action: "demo.ceas", purpose: "Mutare ceas demo", data: `Ziua +${next}` });
   return NextResponse.json({ offsetDays: next, ...result });
 }

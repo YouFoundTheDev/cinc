@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db, schema } from "../db";
+import { audit } from "../audit";
 import { publish } from "../events/bus";
 import { fhirTransaction, type FhirResource } from "../fhir/client";
 import { medicationStatementResources } from "../fhir/seed-bundle";
@@ -87,6 +88,7 @@ export async function ingestHl7(raw: string): Promise<IngestResult> {
       receivedAt, valid: false, errors, status: "respins",
     }).run();
     if (patient) addEvent({ referralId: referral?.id ?? null, patientId: patient.id, type: "mesaj_hl7", actor: "Conector HL7", title: "Mesaj HL7 respins la validare", detail: errors.join(" · ") });
+    audit({ actor: "Conector HL7", role: "sistem", action: "mesaj_hl7.respins", subject: patient?.id ?? null, purpose: "Mesaj HL7 respins la validare", data: `${parsed?.type ?? "necunoscut"} · ${errors.length} erori` });
     publish({ kind: "hl7.received", data: { messageId: id, valid: false } });
     return { messageId: id, ack: buildAck(parsed ?? { controlId: "", sendingApp: "", sendingFacility: "" }, false, errors[0] ?? "Mesaj invalid"), valid: false, errors, referralId: referral?.id ?? null, summaryDone: done };
   }
@@ -118,6 +120,7 @@ export async function ingestHl7(raw: string): Promise<IngestResult> {
       patch: { performedAt: (parsed.visit?.discharge ?? parsed.visit?.admit ?? new Date()).toISOString() },
     });
   }
+  audit({ actor: "Conector HL7", role: "sistem", action: "mesaj_hl7.primit", subject: patient.id, purpose: isLetter ? "Primire scrisoare medicală de la specialist" : "Primire mesaj de externare de la specialist", data: `${parsed.type} · ${mapped.resources.length} resurse FHIR` });
   publish({ kind: "hl7.received", referralId: referral.id, patientId: patient.id, data: { messageId: id, valid: true, type: parsed.type } });
 
   let summaryDone = done;

@@ -11,6 +11,7 @@ import type { schema } from "@/lib/db";
 import type { Link as FhirLink } from "@/lib/hl7/fhir";
 import type { SummaryResult } from "@/lib/hl7/summary";
 import { AppHeader } from "./app-header";
+import { useSessionUser } from "./session-context";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 
 export type Hl7Data = {
@@ -47,6 +48,7 @@ export function Hl7Screen({ initial }: { initial: Hl7Data }) {
   const isLetter = m.messageType !== "ADT^A03";
   const pending = m.status === "in_asteptare";
   const summary = m.summary as unknown as SummaryResult | null;
+  const isMedic = useSessionUser()?.role === "medic";
 
   const activeLink = active?.resource ? links.find((l) => l.resource === active.resource) : null;
   const hlFields = new Set<string>();
@@ -173,7 +175,7 @@ export function Hl7Screen({ initial }: { initial: Hl7Data }) {
         </footer>
       )}
 
-      {summary && <SummaryDialog open={dialog} onClose={() => setDialog(false)} summary={summary} message={m} patientId={data.patientId} />}
+      {summary && <SummaryDialog open={dialog} onClose={() => setDialog(false)} summary={summary} message={m} patientId={data.patientId} canValidate={isMedic} />}
     </div>
   );
 }
@@ -248,7 +250,7 @@ const CHANGE = {
   modificat: { icon: RefreshCw, label: "Modificat", tone: "bg-galben-soft text-galben" },
 } as const;
 
-function SummaryDialog({ open, onClose, summary, message, patientId }: { open: boolean; onClose: () => void; summary: SummaryResult; message: Hl7Data["message"]; patientId: string | null }) {
+function SummaryDialog({ open, onClose, summary, message, patientId, canValidate }: { canValidate: boolean; open: boolean; onClose: () => void; summary: SummaryResult; message: Hl7Data["message"]; patientId: string | null }) {
   const router = useRouter();
   const [busy, setBusy] = useState<"validate" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -316,14 +318,15 @@ function SummaryDialog({ open, onClose, summary, message, patientId }: { open: b
             </div>
           )}
           <p className="mt-5 text-xs text-muted-foreground">Rezumat informativ, generat din scrisoare; nu conține sfaturi medicale și nu înlocuiește documentul. Fișa se actualizează doar după validarea dumneavoastră.{patientId ? "" : ""}</p>
+          {!canValidate && <p className="mt-3 rounded-lg bg-galben-soft px-3 py-2 text-sm font-medium text-galben" data-testid="summary-readonly">Doar medicul poate valida rezumatul și închide circuitul. Puteți doar consulta conținutul.</p>}
           {error && <p className="mt-3 text-sm font-medium text-rosu" role="alert">{error}</p>}
         </div>
         <div className="flex items-center justify-between gap-3 border-t border-border bg-secondary/50 px-8 py-4">
-          <button type="button" onClick={() => act("reject")} disabled={!!busy} className="rounded-lg px-4 py-2.5 font-medium text-ink/70 hover:bg-secondary" data-testid="summary-reject">Respinge</button>
+          <button type="button" onClick={() => act("reject")} disabled={!!busy || !canValidate} className="rounded-lg px-4 py-2.5 font-medium text-ink/70 hover:bg-secondary" data-testid="summary-reject">Respinge</button>
           <div className="flex gap-3">
             <button type="button" onClick={onClose} className="rounded-lg border border-border bg-hartie px-4 py-2.5 font-medium text-ink hover:bg-secondary">Mai târziu</button>
             <AnimatePresence>
-              <motion.button type="button" onClick={() => act("validate")} disabled={!!busy} data-testid="summary-validate" whileTap={{ scale: 0.98 }} className="inline-flex items-center gap-2 rounded-lg bg-bucla px-5 py-2.5 text-base font-semibold text-white hover:bg-bucla/90 disabled:opacity-60">
+              <motion.button type="button" onClick={() => act("validate")} data-testid="summary-validate" disabled={!!busy || !canValidate} whileTap={{ scale: 0.98 }} className="inline-flex items-center gap-2 rounded-lg bg-bucla px-5 py-2.5 text-base font-semibold text-white hover:bg-bucla/90 disabled:opacity-60">
                 {busy === "validate" ? <Loader2 className="size-5 animate-spin" aria-hidden /> : <BadgeCheck className="size-5" aria-hidden />}Validează și închide circuitul
               </motion.button>
             </AnimatePresence>

@@ -2,7 +2,7 @@
 import { useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import Link from "next/link";
-import { CircleCheck, FileCode2, Hourglass, Siren, CalendarX2, Lock } from "lucide-react";
+import { Search, CircleCheck, FileCode2, Hourglass, Siren, CalendarX2, Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLiveData } from "@/lib/use-live";
 import type { BoardData, BoardItem } from "@/lib/referrals/queries";
@@ -21,6 +21,7 @@ const SUMMARY = [
 
 export function Dashboard({ initial }: { initial: BoardData }) {
   const [filter, setFilter] = useState<Filter>(null);
+  const [query, setQuery] = useState("");
   const [flash, setFlash] = useState<Record<string, number>>({});
   const flashTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
 
@@ -34,9 +35,10 @@ export function Dashboard({ initial }: { initial: BoardData }) {
     },
   });
 
-  const visible = (i: BoardItem) => !filter || i.alert.level === filter;
+  const q = query.trim().toLowerCase();
+  const visible = (i: BoardItem) => (!filter || i.alert.level === filter) && (!q || `${i.patientName} ${i.specialty} ${i.reason}`.toLowerCase().includes(q));
   const byStage = (key: string) => data.items.filter((i) => i.status === key && visible(i));
-  const out = data.items.filter((i) => (i.status === "expirata" || i.status === "blocata") && !filter);
+  const out = data.items.filter((i) => (i.status === "expirata" || i.status === "blocata") && !filter && (!q || `${i.patientName} ${i.specialty}`.toLowerCase().includes(q)));
 
   return (
     <div className="flex h-screen flex-col overflow-hidden">
@@ -53,7 +55,7 @@ export function Dashboard({ initial }: { initial: BoardData }) {
         ))}
       </AnimatePresence>
 
-      <section className="grid shrink-0 grid-cols-3 gap-5 px-10 pt-5" aria-label="Rezumat priorități" data-secondary-keep>
+      <section className="summary-grid grid shrink-0 grid-cols-[1fr_1fr_1fr_260px] gap-5 px-10 pt-5" aria-label="Rezumat priorități" data-secondary-keep>
         {SUMMARY.map((s) => {
           const Icon = s.icon;
           const active = filter === s.level;
@@ -80,6 +82,11 @@ export function Dashboard({ initial }: { initial: BoardData }) {
             </button>
           );
         })}
+        <label className="flex items-center gap-2.5 self-stretch rounded-xl border border-border bg-hartie px-4 focus-within:ring-2 focus-within:ring-ring" data-secondary>
+          <Search className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="sr-only">Caută pacient sau specialitate</span>
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Caută pacient…" data-testid="board-search" className="w-full bg-transparent py-2 text-base outline-none placeholder:text-muted-foreground" />
+        </label>
       </section>
 
       <LayoutGroup id="board">

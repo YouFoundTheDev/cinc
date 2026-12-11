@@ -9,10 +9,14 @@ import { cautaLocuriDisponibile, escaladeazaLaMedic, noteazaBariera, programeaza
  * Apel simulat: același flux ca agentul real (transcript + aceleași server tools),
  * folosit când lipsesc cheile ElevenLabs/Twilio sau când telefonia pică în fața juriului.
  */
-export type Scenario = "reprogramare" | "escaladare";
+export type Scenario = "reprogramare" | "escaladare" | "fara_raspuns";
 
 type Step = { wait: number; run: () => void | Promise<void> };
 const timers = ((globalThis as unknown as { __cincSim?: Map<string, ReturnType<typeof setTimeout>[]> }).__cincSim ??= new Map());
+
+export function stopAllSimulations() {
+  for (const id of [...timers.keys()]) stopSimulation(id);
+}
 
 export function stopSimulation(callId: string) {
   for (const t of timers.get(callId) ?? []) clearTimeout(t);
@@ -67,6 +71,12 @@ export function startSimulation(callId: string, scenario: Scenario) {
       { wait: 1800, run: say("agent", "Cu plăcere. Aveți grijă de dumneavoastră, la revedere.") },
     ];
 
+    if (scenario === "fara_raspuns") {
+      const list0: ReturnType<typeof setTimeout>[] = [];
+      timers.set(callId, list0);
+      list0.push(setTimeout(() => void calls.finishCall(callId, { noAnswer: true, outcome: "no-answer", summary: "Pacientul nu a răspuns la apel; s-a trimis SMS." }), speed === 0 ? 0 : 9000 / (speed || 1)));
+      return;
+    }
     const summary = scenario === "reprogramare"
       ? `Pacienta a raportat bariera „listă de așteptare” (loc peste 3 luni). Agentul a găsit și a programat un loc mai devreme; trimiterea este programată. Nu au fost date sfaturi medicale.`
       : `Pacientul a raportat agravare a stării. Cazul a fost predat imediat medicului de familie; nu au fost date sfaturi medicale.`;
@@ -80,7 +90,11 @@ export function startSimulation(callId: string, scenario: Scenario) {
     let at = 0;
     for (const s of steps) {
       at += s.wait / (speed || 1);
-      list.push(setTimeout(() => { if (timers.has(callId)) void Promise.resolve(s.run()).catch((e) => console.warn("[simulare]", e)); }, speed === 0 ? 0 : at));
+      list.push(setTimeout(() => {
+        if (!timers.has(callId)) return;
+        if (!calls.getCall(callId)) { stopSimulation(callId); return; } // apelul a dispărut (reset demo): nu atingem starea nouă
+        void Promise.resolve(s.run()).catch((e) => console.warn("[simulare]", e));
+      }, speed === 0 ? 0 : at));
     }
   })();
 }

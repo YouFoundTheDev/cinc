@@ -95,6 +95,21 @@ pnpm tsx scripts/shot.ts / screenshots/x.png [taste]   # screenshot 1920×1080
 - Fluxul: ADT → Encounter + Condition, trimiterea devine „efectuată”; MDM → DocumentReference + MedicationStatement, rezumat „Ce s-a schimbat” → medicul validează → fișa (medicație/afecțiuni) se actualizează, ServiceRequest + Task `completed`, trimiterea devine **verde**, animația buclei (`circuit-closed.tsx`, eveniment SSE `circuit.closed`). Resursele create înainte de validare poartă eticheta `NEVALIDAT`.
 - **Siguranță:** ce se aplică în fișă vine din calculul determinist (`computeChanges`), nu din textul liber al modelului; ecranul arată dacă rezumatul Claude e consistent cu mesajul. Mesajele cu nume/dată naștere nepotrivite față de CNP sunt respinse. Fără `ANTHROPIC_API_KEY` rezumatul e calculat local și marcat ca atare. Apelul Claude **nu a fost testat cu cheie reală** (doar schema și fluxul local).
 
+## Securitate (faza 5)
+
+- Login simplu cu **două roluri**: `medic` și `asistent` (parole în `.env`: `DEMO_MEDIC_PASSWORD`, `DEMO_ASISTENT_PASSWORD`; fără ele → valori de dezvoltare afișate pe ecranul de login). Sesiune = cookie HttpOnly semnat HMAC (`SESSION_SECRET`), 12 h. Poarta de autentificare e `src/proxy.ts` (Next 16 înlocuiește middleware-ul); excepții cu propriile secrete: `/api/tools/*` (antet `x-cinc-secret`), `/api/webhooks/*` (HMAC ElevenLabs), `POST /api/hl7` (sesiune **sau** secret).
+- Doar **medicul** validează/respinge rezumatul HL7, vede jurnalul de audit și folosește endpoint-ul de mutare manuală a stării. Asistenta vede scrisoarea, dar butoanele sunt dezactivate (și API-ul răspunde 403).
+- **Audit** (`src/lib/audit.ts`): tabel append-only (triggere SQLite resping UPDATE/DELETE), fiecare intrare = `sha256([seq, ts, cine, rol, acțiune, subiect, scop, date, hash_precedent])`. „Verifică integritatea jurnalului” recalculează tot lanțul și indică intrarea ruptă. Se loghează: login/logout, deschidere fișă, apel, acțiunile agentului (programare, barieră, escaladare), mesaj HL7 primit/respins, vizualizare HL7, validare/respingere, ceas demo, reset. În jurnal intră **doar id-uri și categorii de date, niciodată CNP sau conținut clinic**.
+- `demo:reset` **nu șterge** jurnalul (altfel „append-only” ar fi o minciună). Pentru un jurnal curat înainte de prezentare: `pnpm demo:fresh` (recreează baza de date). Panoul D are „Alterează jurnalul / Restabilește” ca să arăți juriului că verificarea prinde manipularea.
+
+## Rulare demo (sâmbătă, 17:00)
+
+1. `colima start && docker compose up -d` (HAPI pornește în ~60 s) · `pnpm demo:fresh` · `pnpm dev` (opțional `pnpm build && pnpm start` pentru viteză).
+2. Login medic. Tasta **P** = mod prezentare, **D** = panou demo.
+3. Fir roșu: D → **+14 zile** (apare alerta roșie pe dna Ionescu) → **Sună pacientul** → apelul programează → D → **+7 zile** → D → **Trimite mesajul HL7** → ecranul HL7|FHIR → **Revizuiește și validează** → **Validează** → circuit închis.
+4. Plan B telefonie: D → Browser (microfonul laptopului) sau Simulat. „Simulează apel cu simptome noi” arată predarea către medic; „pacientul nu răspunde” arată SMS-ul.
+5. Între repetiții: D → Reset demo sau `pnpm demo:reset` (~1 s).
+
 ## Decizii de interpretare a regulilor de alertă
 
 - ROȘU / GALBEN / VERDE exact ca în cerință, **plus**: o trimitere urgentă sau oncologică care a fost programată dar nu e încă efectuată rămâne **GALBEN („în urmărire”)** până la închiderea circuitului — așa cere scenariul demo (roșu → programată → galben → verde).

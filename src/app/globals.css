@@ -140,3 +140,5 @@ html[data-prezentare="1"] [data-secondary] { display: none !important; }
 .unda-bara { transform-origin: center; animation: unda var(--dur, 900ms) ease-in-out infinite; animation-delay: var(--del, 0ms); }
 @keyframes inel { 0% { transform: scale(0.6); opacity: 0.55; } 100% { transform: scale(2.1); opacity: 0; } }
 .inel-apel { animation: inel 2s ease-out infinite; }
+
+html[data-prezentare="1"] .summary-grid { grid-template-columns: repeat(3, 1fr); }

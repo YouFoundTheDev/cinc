@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   timeout: 60_000,
   retries: 0,
   workers: 1, // starea demo este partajată
@@ -11,6 +12,7 @@ export default defineConfig({
     viewport: { width: 1920, height: 1080 },
     locale: "ro-RO",
     timezoneId: "Europe/Bucharest",
+    storageState: "tests/e2e/.auth/medic.json",
     screenshot: "off",
     trace: "retain-on-failure",
   },

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import "./globals.css";
+import { SessionProvider } from "@/components/session-context";
+import { getSession } from "@/lib/auth/server";
 import { CircuitClosedOverlay } from "@/components/circuit-closed";
 import { CallPanelHost } from "@/components/call-panel";
 import { DemoControls } from "@/components/demo-controls";
@@ -15,13 +17,20 @@ export const metadata: Metadata = {
     "Urmărirea în circuit închis a trimiterilor din medicina de familie, de la biletul de trimitere la scrisoarea medicală, cu agent vocal AI pentru pacienți (CINC). PH_27_CINC · Date sintetice.",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const session = await getSession();
   return (
     <html lang="ro" className={`${bricolage.variable} ${plex.variable} ${plexMono.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}
-        <CallPanelHost />
-        <CircuitClosedOverlay />
-        <DemoControls />
+      <body className="min-h-full flex flex-col"><SessionProvider user={session ? { name: session.n, role: session.r } : null}>
+          {children}
+          {session && (
+            <>
+              <CallPanelHost />
+              <CircuitClosedOverlay />
+              <DemoControls />
+            </>
+          )}
+        </SessionProvider>
       </body>
     </html>
   );

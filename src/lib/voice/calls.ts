@@ -5,6 +5,7 @@ import { addEvent } from "../referrals/service";
 import { nowDemo } from "../time";
 import { buildDynamicVariables, getCallContext } from "./context";
 import { elevenLabsConfigured, fetchConversation, phoneConfigured, placeOutboundCall, type RemoteConversation } from "./elevenlabs";
+import { audit } from "../audit";
 import { sendPatientSms } from "./sms";
 import { startSimulation, stopSimulation, type Scenario } from "./simulated";
 
@@ -36,10 +37,11 @@ function notify(call: Call, extra: Record<string, unknown> = {}) {
   publish({ kind: "call.updated", referralId: call.referralId, patientId: call.patientId, data: { callId: call.id, status: call.status, mode: call.mode, ...extra } });
 }
 
-export function updateCall(id: string, patch: Partial<typeof schema.calls.$inferInsert>) {
+/** Actualizează un apel; dacă apelul a dispărut între timp (ex. reset demo), nu face nimic. */
+export function updateCall(id: string, patch: Partial<typeof schema.calls.$inferInsert>): Call | null {
   db.update(schema.calls).set(patch).where(eq(schema.calls.id, id)).run();
-  const c = getCall(id)!;
-  notify(c);
+  const c = getCall(id);
+  if (c) notify(c);
   return c;
 }
 
@@ -66,11 +68,11 @@ export async function startCall(referralId: string, opts: { mode?: CallMode; sce
     if (mode === "simulat") startSimulation(id, opts.scenario ?? "reprogramare");
     if (mode === "telefon") {
       const out = await placeOutboundCall(ctx.patient.phone, buildDynamicVariables(ctx));
-      call = updateCall(id, { conversationId: out.conversationId });
+      call = updateCall(id, { conversationId: out.conversationId }) ?? call;
       pollConversation(id);
     }
   } catch (e) {
-    call = updateCall(id, { status: "esuat", endedAt: nowDemo().toISOString(), outcome: (e as Error).message.slice(0, 300) });
+    call = updateCall(id, { status: "esuat", endedAt: nowDemo().toISOString(), outcome: (e as Error).message.slice(0, 300) }) ?? call;
     addEvent({ referralId, patientId: ctx.patient.id, type: "apel_incheiat", actor: "Sistem", title: "Apelul nu a putut fi inițiat", detail: (e as Error).message.slice(0, 300), payload: { callId: id } });
     await sendPatientSms(referralId, "Apelul nu a putut fi inițiat");
   }
@@ -99,11 +101,13 @@ export async function finishCall(id: string, r: { summary?: string; outcome?: st
     status: noAnswer ? "fara_raspuns" : "incheiat", endedAt: nowDemo().toISOString(),
     transcript, summary: r.summary ?? c.summary, outcome: r.outcome ?? c.outcome,
   });
+  if (!done) return;
   addEvent({
     referralId: c.referralId, patientId: c.patientId, type: "apel_incheiat", actor: "Agent AI",
     title: noAnswer ? "Pacientul nu a răspuns" : "Apel încheiat — rezumat în fișă",
     detail: done.summary ?? (noAnswer ? "Nicio convorbire stabilită" : null), payload: { callId: id, transcriptLines: transcript.length },
   });
+  audit({ actor: "Agent AI", role: "agent", action: "apel.incheiat", subject: c.patientId, purpose: noAnswer ? "Apel fără răspuns" : "Rezumat și transcript salvate în fișă", data: `Transcript (${transcript.length} replici), rezumat apel` });
   if (noAnswer) await sendPatientSms(c.referralId, "Pacientul nu a răspuns la apel");
 }
 

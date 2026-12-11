@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarPlus, FileCode2, Headphones, Phone, Presentation, RotateCcw, X } from "lucide-react";
+import { CalendarPlus, FileCode2, Headphones, Phone, Presentation, RotateCcw, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type DemoState = { clockOffsetDays: number; now: string; fhir: boolean };
@@ -18,6 +18,7 @@ export function DemoControls() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [presentation, setPresentation] = useState(false);
+  const [pill, setPill] = useState(false);
   const [state, setState] = useState<DemoState | null>(null);
   const [callMode, setCallMode] = useState<CallModeState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -43,7 +44,7 @@ export function DemoControls() {
     const onKey = (e: KeyboardEvent) => {
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "d" || e.key === "D") { setOpen((o) => !o); }
-      if (e.key === "p" || e.key === "P") { setPresentation((p) => !p); }
+      if (e.key === "p" || e.key === "P") { setPresentation((p) => !p); setPill(true); setTimeout(() => setPill(false), 2600); }
       if (e.key === "Escape") setOpen(false);
     };
     window.addEventListener("keydown", onKey);
@@ -66,7 +67,7 @@ export function DemoControls() {
 
   return (
     <>
-      {presentation && (
+      {presentation && pill && (
         <div className="pointer-events-none fixed bottom-3 left-3 z-40 flex items-center gap-1.5 rounded-full bg-ink/85 px-3 py-1 text-xs font-medium text-white" data-secondary-keep>
           <Presentation className="size-3.5" aria-hidden /> Mod prezentare · P pentru ieșire
         </div>
@@ -112,19 +113,29 @@ export function DemoControls() {
                   <span className="flex items-center gap-1.5 font-medium"><Headphones className="size-4" aria-hidden />Apel „Sună pacientul”</span>
                   <span className="text-white/70" data-testid="call-mode-effective">{callMode ? `efectiv: ${callMode.effective.mode}` : "…"}</span>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-2 text-xs">
                   {(["telefon", "browser", "simulat"] as const).map((m) => (
                     <PanelButton key={m} testId={`call-mode-${m}`} active={callMode?.requested === m} disabled={!!busy}
                       onClick={() => run(`mode-${m}`, "/api/calls", { mode: m }, () => `Mod apel: ${m}`, "PUT")}>
-                      {m === "telefon" ? "Telefon" : m === "browser" ? "Browser" : "Simulat"}
+                      {m === "telefon" ? "Telefon" : m === "browser" ? "Fallback browser" : "Simulat"}
                     </PanelButton>
                   ))}
                 </div>
                 {callMode?.effective.reason && <p className="mt-1.5 text-xs text-white/55">{callMode.effective.reason}</p>}
+                <div className="mt-2" />
                 <PanelButton testId="demo-call-symptoms" icon={Phone} disabled={!!busy}
                   onClick={() => run("symptoms", "/api/calls", { referralId: "r-001", mode: "simulat", scenario: "escaladare" }, () => "Apel simulat: simptome noi → medic")}>
                   Simulează apel cu simptome noi
                 </PanelButton>
+                <div className="mt-2" />
+                <PanelButton testId="demo-call-noanswer" icon={Phone} disabled={!!busy}
+                  onClick={() => run("noanswer", "/api/calls", { referralId: "r-001", mode: "simulat", scenario: "fara_raspuns" }, () => "Apel simulat: pacientul nu răspunde → SMS")}>
+                  Simulează: pacientul nu răspunde (SMS)
+                </PanelButton>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <PanelButton testId="demo-tamper" icon={ShieldAlert} disabled={!!busy} onClick={() => run("tamper", "/api/demo/tamper", undefined, (j) => `Intrarea #${j.seq} alterată (simulare) — verificați jurnalul`)}>Alterează jurnalul</PanelButton>
+                <PanelButton testId="demo-untamper" icon={ShieldCheck} disabled={!!busy} onClick={() => run("untamper", "/api/demo/tamper", undefined, () => "Intrarea restabilită", "DELETE")}>Restabilește</PanelButton>
               </div>
               <PanelButton testId="demo-reset" icon={RotateCcw} tone="danger" disabled={!!busy} onClick={() => run("reset", "/api/demo/reset", undefined, (j) => `Resetat în ${j.ms} ms`)}>Reset demo</PanelButton>
             </div>

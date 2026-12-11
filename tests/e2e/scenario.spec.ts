@@ -57,7 +57,8 @@ test("SCENARIUL DEMO COMPLET: roșu → apel AI → galben → HL7 → FHIR → 
   await expect(dlg.locator('[data-change="oprit"]')).toContainText("Aspirină");
   await expect(dlg.locator('[data-change="modificat"]')).toContainText("Atorvastatină");
   await page.screenshot({ path: "screenshots/faza4-rezumat.png" });
-  await dlg.getByTestId("summary-validate").click();
+  const [vr] = await Promise.all([page.waitForResponse((r) => r.url().includes("/validate")), dlg.getByTestId("summary-validate").click()]);
+  expect(vr.status(), await vr.text()).toBe(200);
 
   // 5) circuit închis: animația + verde
   await expect(page.getByTestId("circuit-closed")).toBeVisible({ timeout: 8000 });

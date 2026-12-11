@@ -27,6 +27,7 @@ test("tasta D deschide panoul; +14 zile aprinde alerta ROȘIE live pe cardul dne
 
 test("Reset demo din panou readuce ceasul la 0 și stările inițiale", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByText("În direct")).toBeVisible();
   await page.keyboard.press("d");
   await page.getByTestId("clock-plus-14").click();
   await expect(page.getByTestId("card-r-001")).toHaveAttribute("data-level", "rosu", { timeout: 6000 });
@@ -37,6 +38,7 @@ test("Reset demo din panou readuce ceasul la 0 și stările inițiale", async ({
 
 test("tasta P comută modul prezentare", async ({ page }) => {
   await page.goto("/");
+  await expect(page.getByText("În direct")).toBeVisible(); // pagina e hidratată
   await page.keyboard.press("p");
   await expect(page.locator("html")).toHaveAttribute("data-prezentare", "1");
   await page.keyboard.press("p");

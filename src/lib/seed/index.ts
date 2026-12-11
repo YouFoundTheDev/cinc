@@ -3,6 +3,8 @@ import { syntheticCnp } from "../cnp";
 import { addDays } from "../time";
 import { fhirAvailable, fhirTransaction } from "../fhir/client";
 import { buildSeedEntries } from "../fhir/seed-bundle";
+import { audit, restoreTamper } from "../audit";
+import { stopAllSimulations } from "../voice/simulated";
 import { runAlertTick } from "../alerts-engine";
 import { CABINET, PATIENTS, REFERRALS, SLOT_DOCTORS, SLOT_PLACES, SPECIALTIES } from "./data";
 
@@ -18,10 +20,10 @@ function atHour(base: Date, dayOffset: number, hour: number, minute = 0) {
 /** Repopulează SQLite cu date sintetice, ancorate la `base` (ziua 0 a demo-ului). */
 export function seedDatabase(base: Date = new Date()) {
   const tx = sqlite.transaction(() => {
-    for (const t of ["audit_log", "hl7_messages", "calls", "events", "slots", "referrals", "patients", "users", "app_state"]) {
+    for (const t of ["hl7_messages", "calls", "events", "slots", "referrals", "patients", "users", "app_state"]) {
       sqlite.prepare(`DELETE FROM ${t}`).run();
     }
-    sqlite.prepare("DELETE FROM sqlite_sequence").run();
+    sqlite.prepare("DELETE FROM sqlite_sequence WHERE name != 'audit_log'").run();
 
     db.insert(schema.users).values([
       { id: "u-medic", username: "medic", displayName: CABINET.doctorName, role: "medic" },
@@ -110,6 +112,8 @@ export type ResetResult = { ms: number; fhir: "ok" | "indisponibil" | string; pa
 
 export async function resetDemo(): Promise<ResetResult> {
   const t0 = Date.now();
+  try { restoreTamper(); } catch { /* fără jurnal încă */ }
+  stopAllSimulations(); // un reset în timpul unui apel simulat nu trebuie să lase timere orfane
   seedDatabase(new Date());
   runAlertTick({ silent: true });
   let fhir: ResetResult["fhir"] = "indisponibil";
@@ -121,5 +125,6 @@ export async function resetDemo(): Promise<ResetResult> {
       fhir = (e as Error).message.slice(0, 300);
     }
   }
+  audit({ actor: "Sistem", role: "sistem", action: "demo.reset", purpose: "Resetare date demo (sintetice)", data: "Toate datele sintetice; jurnalul de audit NU se șterge" });
   return { ms: Date.now() - t0, fhir, patients: PATIENTS.length, referrals: REFERRALS.length };
 }

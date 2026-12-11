@@ -75,7 +75,9 @@ export function getBoard(): BoardData {
   items.sort(
     (a, b) =>
       LEVEL_RANK[a.alert.level] - LEVEL_RANK[b.alert.level] ||
-      (a.status === "scrisoare_primita" ? +new Date(b.updatedAt) - +new Date(a.updatedAt) : +new Date(a.expiresAt) - +new Date(b.expiresAt)),
+      (a.status === "scrisoare_primita" || (a.status === "emisa" && a.alert.level === "none")
+        ? +new Date(b.status === "scrisoare_primita" ? b.updatedAt : b.issuedAt) - +new Date(a.status === "scrisoare_primita" ? a.updatedAt : a.issuedAt)
+        : +new Date(a.expiresAt) - +new Date(b.expiresAt)),
   );
 
   const count = (l: string) => items.filter((i) => i.alert.level === l).length;

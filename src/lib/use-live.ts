@@ -56,7 +56,7 @@ export function useLiveData<T>(url: string | null, initial: T, opts?: { filter?:
       timer.current = setTimeout(async () => {
         const mine = ++seq.current;
         try {
-          const res = await fetch(url, { cache: "no-store" });
+          const res = await fetch(url, { cache: "no-store", headers: { "x-cinc-refresh": "1" } });
           if (!res.ok) return;
           const json = (await res.json()) as T;
           if (!closed && mine === seq.current) setData(json);

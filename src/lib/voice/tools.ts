@@ -1,5 +1,6 @@
 import { and, asc, eq, gt, isNull } from "drizzle-orm";
 import { db, schema } from "../db";
+import { audit } from "../audit";
 import { publish } from "../events/bus";
 import { fmtLong, fmtTime } from "../format";
 import { addEvent, changeReferralStatus } from "../referrals/service";
@@ -93,6 +94,7 @@ export function programeaza(input: ToolInput): ToolResult {
     detail: `${slot.place} · ${slot.doctor}`,
     patch: { scheduledAt: slot.startsAt, scheduledPlace: slot.place },
   });
+  audit({ actor: "Agent AI", role: "agent", action: "programare.agent", subject: ctx.patient.id, purpose: "Programare la specialist cerută de pacient în apel", data: `Trimitere ${r.id}, loc ${slot.id}` });
   return { succes: true, confirmare: `Programat: ${describeSlot(slot, now)}.`, mesaj: "Confirmă pacientului data, ora și locul." };
 }
 
@@ -108,6 +110,7 @@ export function noteazaBariera(input: ToolInput): ToolResult {
     title: `Barieră notată: ${tip}`, detail: detalii, payload: { tip },
   });
   publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, barrier: tip } });
+  audit({ actor: "Agent AI", role: "agent", action: "bariera.agent", subject: ctx.patient.id, purpose: "Notare motiv neprogramare", data: `Barieră: ${tip}` });
   return { succes: true, mesaj: "Am notat motivul." };
 }
 
@@ -120,6 +123,7 @@ export function escaladeazaLaMedic(input: ToolInput): ToolResult {
     to: ctx.referral.status, actor: "Agent AI", eventType: "escaladata",
     title: "Predat imediat medicului de familie", detail: motiv, patch: { escalated: true },
   });
+  audit({ actor: "Agent AI", role: "agent", action: "escaladare.agent", subject: ctx.patient.id, purpose: "Predare imediată către medic: simptome noi/agravare raportate de pacient", data: "Motiv raportat (text liber)" });
   return { succes: true, mesaj: "Medicul a fost anunțat imediat. Spune pacientului că medicul îl va contacta și că, dacă este o urgență, trebuie să sune la 112. Nu da sfaturi medicale." };
 }
 
