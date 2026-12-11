@@ -24,6 +24,7 @@ export function DemoControls() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- citim preferința din localStorage doar pe client
     setPresentation(localStorage.getItem("cinc-prezentare") === "1");
   }, []);
   useEffect(() => {
@@ -42,6 +43,7 @@ export function DemoControls() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- reîncarcăm starea demo la deschiderea panoului
   useEffect(() => { if (open) refresh(); }, [open, refresh]);
 
   const run = async (label: string, url: string, body?: unknown, doneNote?: (j: Record<string, unknown>) => string) => {
