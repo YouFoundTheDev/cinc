@@ -6,6 +6,8 @@ import type { MedLine, Parsed } from "./parser";
 
 /** Modelul cerut de proiect pentru rezumatul „Ce s-a schimbat”. */
 export const SUMMARY_MODEL = "claude-sonnet-5-5";
+/** Același model, cu slug-ul OpenRouter (verificat în catalogul public: suportă structured_outputs). */
+export const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || "anthropic/claude-sonnet-5.5";
 
 // ——— Calcul determinist al schimbărilor (sursa de adevăr pentru ce se aplică în fișă) ———
 export type MedChange = { medicament: string; schimbare: "inceput" | "oprit" | "modificat"; detalii: string; in_lista_cabinetului: boolean; vechi?: string; nou?: string };
@@ -61,6 +63,7 @@ export type Summary = z.infer<typeof SummarySchema>;
 export type SummaryResult = {
   source: "claude" | "local";
   model: string | null;
+  provider?: "openrouter" | "anthropic";
   note?: string;
   summary: Summary;
   changes: Changes;
@@ -105,7 +108,7 @@ export async function summarize(parsed: Parsed, ctx: { age: number; sex: "F" | "
     const summary = localSummary(parsed, changes);
     return { source: "local", model: null, note, summary, changes, consistency: checkConsistency(summary, changes) };
   };
-  if (!process.env.ANTHROPIC_API_KEY) return local("Rezumat calculat local: lipsește ANTHROPIC_API_KEY");
+  if (!process.env.OPENROUTER_API_KEY && !process.env.ANTHROPIC_API_KEY) return local("Rezumat calculat local: lipsește cheia API (OPENROUTER_API_KEY)");
 
   const user = JSON.stringify({
     pacient: { varsta: ctx.age, sex: ctx.sex === "F" ? "feminin" : "masculin" },
@@ -119,18 +122,45 @@ export async function summarize(parsed: Parsed, ctx: { age: number; sex: "F" | "
     verificare_locala: changes,
   }, null, 2);
 
+  const prompt = `Pregătește rezumatul „Ce s-a schimbat” pentru datele de mai jos.\n\n${user}`;
+
+  // Preferăm OpenRouter (cheia echipei); altfel API-ul Anthropic direct.
+  if (process.env.OPENROUTER_API_KEY) {
+    try {
+      const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${process.env.OPENROUTER_API_KEY}`, "Content-Type": "application/json", "X-Title": "CINC" },
+        body: JSON.stringify({
+          model: OPENROUTER_MODEL,
+          max_tokens: 4000,
+          messages: [{ role: "system", content: SYSTEM }, { role: "user", content: prompt }],
+          response_format: { type: "json_schema", json_schema: { name: "ce_s_a_schimbat", strict: true, schema: z.toJSONSchema(SummarySchema) } },
+        }),
+        signal: AbortSignal.timeout(40_000),
+      });
+      if (!res.ok) return local(`OpenRouter ${res.status}; rezumat calculat local`);
+      const json = (await res.json()) as { choices?: { message?: { content?: string }; finish_reason?: string }[] };
+      const content = json.choices?.[0]?.message?.content ?? "";
+      const parsedOut = SummarySchema.safeParse(JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, "")));
+      if (!parsedOut.success) return local("Răspuns OpenRouter neconform schemei; rezumat calculat local");
+      return { source: "claude", model: OPENROUTER_MODEL, provider: "openrouter", summary: parsedOut.data, changes, consistency: checkConsistency(parsedOut.data, changes) };
+    } catch (e) {
+      return local(`Apel OpenRouter eșuat (${(e as Error).message.slice(0, 100)}); rezumat calculat local`);
+    }
+  }
+
   try {
     const client = new Anthropic({ maxRetries: 1, timeout: 30_000 });
     const res = await client.messages.parse({
       model: SUMMARY_MODEL,
       max_tokens: 4000,
       system: SYSTEM,
-      messages: [{ role: "user", content: `Pregătește rezumatul „Ce s-a schimbat” pentru datele de mai jos.\n\n${user}` }],
+      messages: [{ role: "user", content: prompt }],
       output_config: { effort: "low", format: zodOutputFormat(SummarySchema) },
     });
     if (res.stop_reason === "refusal") return local("Claude a refuzat cererea; rezumat calculat local");
     if (!res.parsed_output) return local("Răspuns Claude neconform schemei; rezumat calculat local");
-    return { source: "claude", model: SUMMARY_MODEL, summary: res.parsed_output, changes, consistency: checkConsistency(res.parsed_output, changes) };
+    return { source: "claude", model: SUMMARY_MODEL, provider: "anthropic", summary: res.parsed_output, changes, consistency: checkConsistency(res.parsed_output, changes) };
   } catch (e) {
     return local(`Apel Claude eșuat (${(e as Error).message.slice(0, 120)}); rezumat calculat local`);
   }

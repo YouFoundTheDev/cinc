@@ -43,7 +43,7 @@
 - Endpoint HTTP pentru **ADT^A03** (externare) și **MDM^T02 / ORU^R01** (scrisoare medicală).
 - Parsare + validare → creare în FHIR R4: `Encounter`, `Condition`, `MedicationStatement`, `DocumentReference`; `ServiceRequest` → `completed`; `Task` (circuitul) se închide.
 - Ecran „Mesaj HL7 primit”: HL7 brut stânga, resurse FHIR dreapta, cu evidențierea legăturilor dintre ele.
-- Claude API (**`claude-sonnet-5-5`**) generează rezumatul „Ce s-a schimbat” (diagnostic nou, medicație oprită/începută/modificată față de lista din cabinet), **output JSON structurat**. **Medicul validează** rezumatul înainte să intre în fișă.
+- Claude (**`claude-sonnet-5-5`**, prin OpenRouter `anthropic/claude-sonnet-5.5` când există `OPENROUTER_API_KEY`) generează rezumatul „Ce s-a schimbat” (diagnostic nou, medicație oprită/începută/modificată față de lista din cabinet), **output JSON structurat**. **Medicul validează** rezumatul înainte să intre în fișă.
 
 ### 4. Securitate și conformitate (punctaj juriu)
 - **Doar date sintetice:** ~40 de pacienți cu nume românești; CNP-uri sintetice marcate vizibil **„SINTETIC”**, cu cifra de control **invalidă intenționat**.
@@ -86,7 +86,8 @@ pnpm tsx scripts/shot.ts / screenshots/x.png [taste]   # screenshot 1920×1080
 - `src/lib/voice/`: `tools.ts` (4 server tools, apelate de ElevenLabs prin `/api/tools/<nume>` cu antet `x-cinc-secret`), `calls.ts` (ciclul apelului: telefon / browser / simulat), `simulated.ts` (apel scriptat, folosit când lipsesc cheile — **mock**), `elevenlabs.ts` (outbound Twilio, signed URL, citire conversație), `sms.ts`, `agent-config.ts` (prompt RO + definiții tools).
 - Fără chei ElevenLabs/Twilio → modul efectiv devine `simulat` automat. `SIM_SPEED` accelerează simularea (testele e2e folosesc 5; `0` = instant în Vitest).
 - Webhook post-apel: `/api/webhooks/elevenlabs`, verificare HMAC proprie (aceeași schemă ca SDK). Transcript „aproape live” prin polling la `conversations.get` (telefon) sau transcript live din web SDK (browser).
-- **Netestat cu chei reale** (nu aveam chei în sesiunea de dezvoltare): apelul outbound Twilio, `pnpm elevenlabs:setup`, web SDK. Codul e verificat la tip față de SDK-ul oficial; de rulat o probă înainte de demo.
+- **Verificat cu chei reale (11 dec.):** `pnpm elevenlabs:setup` (4 tools + agent create în contul ElevenLabs, idempotent — se poate rula din nou când se schimbă URL-ul tunelului), tunelul public (secretul blochează fără antet; restul API-ului cere login), `signedUrl` pentru fallback-ul din browser, rezumatul HL7 prin OpenRouter. **Neverificat:** apelul telefonic outbound (lipsește numărul Twilio importat în ElevenLabs → `ELEVENLABS_AGENT_PHONE_NUMBER_ID`), webhook-ul post-apel real (se configurează în dashboard-ul ElevenLabs), conversația efectivă în browser (necesită microfon).
+- URL-ul `trycloudflare.com` se schimbă la fiecare pornire: actualizează `PUBLIC_BASE_URL` și rulează `pnpm elevenlabs:setup`.
 
 ## Conector HL7 v2 → FHIR (faza 4)
 

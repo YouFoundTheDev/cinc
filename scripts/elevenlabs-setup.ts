@@ -16,6 +16,9 @@ async function main() {
   const client = new ElevenLabsClient({ apiKey: ELEVENLABS_API_KEY });
   const base = PUBLIC_BASE_URL.replace(/\/$/, "");
 
+  // Idempotent: dacă uneltele/agentul există deja, le actualizăm (utile când se schimbă URL-ul tunelului).
+  const existing = await client.conversationalAi.tools.list({});
+  const byName = new Map((existing.tools ?? []).map((t) => [t.toolConfig.name, t.id]));
   const toolIds: string[] = [];
   for (const t of TOOL_DEFS) {
     const properties: Record<string, unknown> = {
@@ -27,7 +30,7 @@ async function main() {
       properties[k] = { type: "string", description: v.description, ...("enum" in v && v.enum ? { enum: [...v.enum] } : {}) };
       required.push(k);
     }
-    const res = await client.conversationalAi.tools.create({
+    const request = {
       toolConfig: {
         type: "webhook",
         name: t.name,
@@ -40,13 +43,14 @@ async function main() {
           requestBodySchema: { type: "object", required, properties } as never,
         },
       },
-    });
+    } as const;
+    const prior = byName.get(t.name);
+    const res = prior ? await client.conversationalAi.tools.update(prior, request as never) : await client.conversationalAi.tools.create(request as never);
     toolIds.push(res.id);
-    console.log(`✔ tool ${t.name} → ${res.id}`);
+    console.log(`✔ tool ${t.name} → ${res.id}${prior ? " (actualizat)" : ""}`);
   }
 
-  const agent = await client.conversationalAi.agents.create({
-    name: "CINC — asistent logistică trimiteri",
+  const config = {
     conversationConfig: {
       agent: {
         firstMessage: FIRST_MESSAGE,
@@ -62,8 +66,16 @@ async function main() {
       tts: { voiceId: process.env.ELEVENLABS_VOICE_ID ?? "EXAVITQu4vr4xnSDxMaL", modelId: "eleven_flash_v2_5" },
       turn: { turnEagerness: "patient" },
     },
-  });
-  console.log(`\n✔ Agent creat: ${agent.agentId}\n  Pune în .env:  ELEVENLABS_AGENT_ID=${agent.agentId}`);
-  console.log(`  Vorbește cu el: https://elevenlabs.io/app/talk-to?agent_id=${agent.agentId}`);
+  } as const;
+  const agentId = process.env.ELEVENLABS_AGENT_ID;
+  if (agentId) {
+    await client.conversationalAi.agents.update(agentId, { name: "CINC — asistent logistică trimiteri", ...config } as never);
+    console.log(`\n✔ Agent actualizat: ${agentId}`);
+    console.log(`  Vorbește cu el: https://elevenlabs.io/app/talk-to?agent_id=${agentId}`);
+  } else {
+    const agent = await client.conversationalAi.agents.create({ name: "CINC — asistent logistică trimiteri", ...config } as never);
+    console.log(`\n✔ Agent creat: ${agent.agentId}\n  Pune în .env:  ELEVENLABS_AGENT_ID=${agent.agentId}`);
+    console.log(`  Vorbește cu el: https://elevenlabs.io/app/talk-to?agent_id=${agent.agentId}`);
+  }
 }
 main().catch((e) => { console.error(e); process.exit(1); });

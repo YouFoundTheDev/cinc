@@ -272,7 +272,7 @@ function SummaryDialog({ open, onClose, summary, message, patientId, canValidate
 
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
             <span className="rounded-full bg-secondary px-3 py-1 font-medium text-ink" data-testid="summary-source">
-              {summary.source === "claude" ? `Generat de Claude (${summary.model})` : "Calculat local — fără Claude API"}
+              {summary.source === "claude" ? `Generat de Claude (${summary.model}${summary.provider === "openrouter" ? " · OpenRouter" : ""})` : "Calculat local — fără Claude API"}
             </span>
             <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium", summary.consistency.ok ? "bg-verde-soft text-verde" : "bg-galben-soft text-galben")}>
               {summary.consistency.ok ? <CheckCircle2 className="size-4" aria-hidden /> : <TriangleAlert className="size-4" aria-hidden />}
