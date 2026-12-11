@@ -58,12 +58,12 @@ async function main() {
         prompt: {
           prompt: SYSTEM_PROMPT,
           llm: "gemini-3.5-flash",
-          temperature: 0.3,
+          temperature: 0.5,
           toolIds,
           builtInTools: { endCall: { name: "end_call", params: { systemToolType: "end_call" } } },
         },
       },
-      tts: { voiceId: process.env.ELEVENLABS_VOICE_ID ?? "EXAVITQu4vr4xnSDxMaL", modelId: "eleven_flash_v2_5" },
+      tts: { voiceId: process.env.ELEVENLABS_VOICE_ID ?? "3HlY0mcOyFbkSbYQHDGZ", modelId: "eleven_v4_turbo", stability: 0.45, similarityBoost: 0.8 },
       turn: { turnEagerness: "patient" },
     },
   } as const;
