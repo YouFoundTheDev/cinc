@@ -1,0 +1,11 @@
+video
+screenshots
+tests
+.claude
+.agents
+node_modules
+.next
+data
+.env
+.env.*
+!.env.example
