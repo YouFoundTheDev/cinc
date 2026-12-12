@@ -1,6 +1,7 @@
 {
   "name": "cinc",
   "version": "0.1.0",
+  "description": "CINC — urmărirea în circuit închis a trimiterilor din medicina de familie (HL7 v2 → FHIR, agent vocal AI). Hackathon MEDFAM, PH_27_CINC. Date sintetice.",
   "private": true,
   "scripts": {
     "dev": "next dev",

@@ -40,7 +40,7 @@ test("SCENARIUL DEMO COMPLET: roșu → apel AI → galben → HL7 → FHIR → 
   await expect(page.getByTestId("fhir-MedicationStatement")).toHaveCount(3);
   await page.getByTestId("fhir-MedicationStatement").first().hover();
   await expect(page.locator('[data-testid="hl7-raw"] [data-active]').first()).toBeVisible();
-  await page.screenshot({ path: "screenshots/faza4-hl7-split.png" });
+  await page.screenshot({ path: "test-results/screens/faza4-hl7-split.png" });
   // tab-ul mesajului de externare (ADT^A03) are Encounter + Condition
   await page.getByRole("link", { name: /Externare/ }).click();
   await expect(page.getByTestId("hl7-type")).toHaveText("ADT^A03");
@@ -57,7 +57,7 @@ test("SCENARIUL DEMO COMPLET: roșu → apel AI → galben → HL7 → FHIR → 
   await expect(dlg.locator('[data-change="inceput"]')).toContainText("Pantoprazol");
   await expect(dlg.locator('[data-change="oprit"]')).toContainText("Aspirină");
   await expect(dlg.locator('[data-change="modificat"]')).toContainText("Atorvastatină");
-  await page.screenshot({ path: "screenshots/faza4-rezumat.png" });
+  await page.screenshot({ path: "test-results/screens/faza4-rezumat.png" });
   const [vr] = await Promise.all([page.waitForResponse((r) => r.url().includes("/validate")), dlg.getByTestId("summary-validate").click()]);
   expect(vr.status(), await vr.text()).toBe(200);
 
@@ -65,7 +65,7 @@ test("SCENARIUL DEMO COMPLET: roșu → apel AI → galben → HL7 → FHIR → 
   await expect(page.getByTestId("circuit-closed")).toBeVisible({ timeout: 8000 });
   await expect(page.getByTestId("circuit-closed")).toContainText("Circuit închis");
   await page.waitForTimeout(2800);
-  await page.screenshot({ path: "screenshots/faza4-circuit-inchis.png" });
+  await page.screenshot({ path: "test-results/screens/faza4-circuit-inchis.png" });
   await page.waitForURL((u) => u.pathname === "/", { timeout: 15_000 });
   await expect(page.getByTestId("col-scrisoare_primita").getByTestId("card-r-001")).toBeAttached({ timeout: 8000 });
   await expect(page.getByTestId("card-r-001")).toHaveAttribute("data-level", "verde");
@@ -74,5 +74,5 @@ test("SCENARIUL DEMO COMPLET: roșu → apel AI → galben → HL7 → FHIR → 
   await page.goto("/pacient/p-001");
   await expect(page.getByText("Pantoprazol")).toBeVisible();
   await expect(page.getByText("Aspirină")).toHaveCount(0);
-  await page.screenshot({ path: "screenshots/faza4-fisa-final.png" });
+  await page.screenshot({ path: "test-results/screens/faza4-fisa-final.png" });
 });

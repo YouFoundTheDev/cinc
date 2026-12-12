@@ -22,7 +22,7 @@ test("Sună pacientul → panou „Apel în curs” live → agent programează 
   // agentul se prezintă din prima replică și lucrează cu unelte, vizibile live
   await expect(panel.getByTestId("call-transcript")).toContainText("asistentul AI", { timeout: 15000 });
   await expect(panel.locator('[data-testid="call-event"][data-type="bariera"]')).toBeVisible({ timeout: 25000 });
-  await page.screenshot({ path: "screenshots/faza3-apel-in-curs.png" });
+  await page.screenshot({ path: "test-results/screens/faza3-apel-in-curs.png" });
   await expect(panel.locator('[data-testid="call-event"][data-type="locuri_cautate"]')).toBeVisible({ timeout: 25000 });
   await expect(panel.locator('[data-testid="call-event"][data-type="programata"]')).toBeVisible({ timeout: 25000 });
 
@@ -32,7 +32,7 @@ test("Sună pacientul → panou „Apel în curs” live → agent programează 
 
   await expect(panel.getByTestId("call-status")).toContainText("Apel încheiat", { timeout: 30000 });
   await expect(panel.getByTestId("call-summary")).toContainText("listă de așteptare");
-  await page.screenshot({ path: "screenshots/faza3-apel-incheiat.png" });
+  await page.screenshot({ path: "test-results/screens/faza3-apel-incheiat.png" });
 
   // transcriptul și apelul intră în fișă
   await page.goto("/pacient/p-001");

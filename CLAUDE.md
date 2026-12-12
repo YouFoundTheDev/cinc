@@ -71,7 +71,7 @@ pnpm dev                    # aplicația pe http://localhost:3000
 pnpm test                   # Vitest
 pnpm e2e                    # Playwright (1920×1080)
 pnpm demo:reset             # starea inițială (~1–2 s, SQLite + FHIR)
-pnpm tsx scripts/shot.ts / screenshots/x.png [taste]   # screenshot 1920×1080
+pnpm tsx scripts/shot.ts / test-results/x.png [taste]   # screenshot 1920×1080
 ```
 
 ## Note tehnice
@@ -79,7 +79,7 @@ pnpm tsx scripts/shot.ts / screenshots/x.png [taste]   # screenshot 1920×1080
 - **Next.js 16.5** (nu cel din training): citește `node_modules/next/dist/docs/` înainte de cod nou (vezi AGENTS.md). Am dezactivat Cache Components (`next.config.ts`) fiindcă aplicația e live; paginile cu date folosesc `export const dynamic = "force-dynamic"`. `proxy.ts` înlocuiește `middleware.ts`.
 - SQLite: `better-sqlite3` + Drizzle; schema în `src/lib/db/schema.ts`; fișier `data/cinc.db` (ignorat de git). Datele calendaristice sunt în **timp demo** (`src/lib/time.ts`: ora reală + decalaj în zile).
 - HAPI: ID-uri deterministe (Patient `p-001`, ServiceRequest `sr-001`, Task `t-001`), resurse scrise cu PUT într-un Bundle transaction; `demo:reset` rescrie tot și șterge resursele derivate din fluxul HL7 (`derivedResourceUrls`). Dacă HAPI e oprit, aplicația rămâne funcțională (SQLite = starea dashboard-ului).
-- Skill-uri în proiect: `.claude/skills/frontend-design`, `.claude/skills/webapp-testing`, `.agents/skills/*` (ElevenLabs).
+- Skill-uri în proiect: `.claude/skills/frontend-design`, `.claude/skills/webapp-testing`, `.agents/skills/*` (ElevenLabs; nu sunt în repo — se reinstalează din `skills-lock.json`).
 
 ## Agent vocal — cum e construit (faza 3)
 
@@ -116,6 +116,7 @@ Panou · Trimiteri (filtre + „Trimitere nouă”) · Pacienți · Apeluri (ist
 - Schema: `src/lib/db/ddl.ts` (aplicată automat pe PGlite; pe Supabase `pnpm db:setup`, cu `DATABASE_URL`). RLS activ pe toate tabelele (fără politici: accesibile doar prin conexiunea serverului). Jurnalul de audit e append-only prin trigger-e Postgres; lanțul de hash e serializat cu `pg_advisory_xact_lock`.
 - **Tot codul care atinge baza e asincron** (`await`). ESLint are `no-floating-promises` activ: rulează `pnpm exec eslint src scripts tests` după orice modificare.
 - **Stare comună între instanțe Vercel:** evenimentele live merg prin tabela `live_events` (SSE-ul o citește la ~0,8 s); ceasul demo, modul de apel etc. sunt în `app_state`. Apelul simulat și polling-ul ElevenLabs rulează în `waitUntil` (`src/lib/voice/background.ts`), cu verificare din DB înaintea fiecărui pas.
+- Numere reale de demo: `DEMO_PATIENT_PHONE` = Elena Ionescu (scenariul principal), `DEMO_PATIENT_PHONE_2` = Rodica Diaconu (card `r-004`, un al doilea test cu apel real). Ambele sunt în lista permisă; restul pacienților sunt simulați. SMS real cu expeditor `CINC` (`TWILIO_SMS_FROM`).
 - Fără HAPI pe Vercel (FHIR „indisponibil”, aplicația funcționează; ecranul HL7 arată resursele din bundle-ul salvat). Uneltele agentului ElevenLabs pointează spre Vercel (`PUBLIC_BASE_URL=https://cinc-neon.vercel.app pnpm elevenlabs:setup`); pentru varianta locală cu tunel rulează `pnpm tunnel` (repointează agentul).
 - **Plan B local SQLite:** tag-ul git `local-sqlite-stable` (codul vechi, verificat). Testele e2e merg pe orice server cu `E2E_BASE_URL=<url> DEMO_MEDIC_PASSWORD=… pnpm e2e`.
 - Layout responsive: sub 1600 px lățime (laptop 13") header/hero/carduri sunt compacte, banda „Ieșite din circuit” se închide singură sub 900 px înălțime; la ≥1600 px designul 1920×1080 rămâne neschimbat.

@@ -22,7 +22,7 @@ test("tasta D deschide panoul; +14 zile aprinde alerta ROȘIE live pe cardul dne
   await expect(page.getByTestId("clock-chip")).toContainText("ziua +14");
   // roșul urcă primul în coloană
   await expect(page.getByTestId("col-emisa").locator("[data-testid^=card-]").first()).toHaveAttribute("data-level", "rosu");
-  await page.screenshot({ path: "screenshots/faza2-alerta-rosie.png" });
+  await page.screenshot({ path: "test-results/screens/faza2-alerta-rosie.png" });
 });
 
 test("Reset demo din panou readuce ceasul la 0 și stările inițiale", async ({ page }) => {

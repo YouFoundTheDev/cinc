@@ -6,7 +6,7 @@ Hackathon MEDFAM (UMFCD) · Provocarea 27 „Trimiterea în circuit închis” �
 
 > Toate datele din acest repository sunt **sintetice**. Nu există date reale de pacienți.
 
-![Panoul CINC](screenshots/faza6-dashboard.png)
+![Panoul CINC](docs/screenshots/panou.png)
 
 ## Problema
 
@@ -74,7 +74,7 @@ Autentificare: utilizatorii `medic` și `asistent`. Parolele se setează în `.e
 | `pnpm test` | Teste unitare (Vitest). |
 | `pnpm e2e` | Teste end-to-end (Playwright, 1920×1080), inclusiv scenariul demo complet. |
 | `pnpm typecheck` / `pnpm lint` | Verificări de tip și stil. |
-| `pnpm tsx scripts/shot.ts / screenshots/x.png [taste]` | Screenshot 1920×1080 al aplicației. |
+| `pnpm tsx scripts/shot.ts / test-results/x.png [taste]` | Screenshot 1920×1080 al aplicației. |
 
 ## Scenariul demo
 
@@ -89,8 +89,10 @@ Panoul D conține și un scenariu ghidat în patru pași, butoane pentru modul a
 
 | | |
 |---|---|
-| ![Alertă roșie](screenshots/faza2-alerta-rosie.png) | ![Apel în curs](screenshots/faza3-apel-in-curs.png) |
-| ![HL7 și FHIR](screenshots/faza4-hl7-split.png) | ![Circuit închis](screenshots/faza4-circuit-inchis.png) |
+| ![Alertă roșie](docs/screenshots/alerta-rosie.png) | ![Apel în curs](docs/screenshots/apel-in-curs.png) |
+| ![HL7 și FHIR](docs/screenshots/hl7-fhir.png) | ![Rezumat „Ce s-a schimbat”](docs/screenshots/rezumat-hl7.png) |
+| ![Circuit închis](docs/screenshots/circuit-inchis.png) | ![Raport](docs/screenshots/raport.png) |
+| ![Jurnal de audit](docs/screenshots/audit.png) | ![Pe laptop de 13 inchi](docs/screenshots/laptop-13.png) |
 
 ## Agentul vocal (ElevenLabs Agents + Twilio)
 
@@ -99,11 +101,11 @@ Fără chei, „Sună pacientul” rulează un **apel simulat**, cu același flu
 1. Pornește un tunel public: `pnpm tunnel` (cloudflared; actualizează `PUBLIC_BASE_URL` și agentul). `pnpm tunnel:watch` îl repornește automat dacă pică. URL-ul se schimbă la fiecare pornire.
 2. Completează în `.env`: `ELEVENLABS_API_KEY`, `TOOLS_SHARED_SECRET` (un șir aleator), apoi rulează `pnpm elevenlabs:setup` (creează uneltele și agentul, idempotent) și pune `ELEVENLABS_AGENT_ID`.
 3. În ElevenLabs → Phone numbers: importă numărul Twilio, asignează-l agentului și pune ID-ul în `ELEVENLABS_AGENT_PHONE_NUMBER_ID`. Alternativ, un SIP trunk (`ELEVENLABS_PHONE_PROVIDER=sip_trunk`, `pnpm elevenlabs:import-sip`).
-4. `DEMO_PATIENT_PHONE` = numărul tău de test (format +407…).
+4. `DEMO_PATIENT_PHONE` = numărul tău de test (format +407…), legat de pacienta Elena Ionescu. Opțional, `DEMO_PATIENT_PHONE_2` = un al doilea număr real, legat de pacienta Rodica Diaconu (trimiterea `r-004`).
 5. Opțional: webhook post-apel către `<PUBLIC_BASE_URL>/api/webhooks/elevenlabs` (secretul în `ELEVENLABS_WEBHOOK_SECRET`). Fără webhook, transcriptul și rezumatul se completează prin polling.
-6. Opțional, SMS real: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`. Altfel SMS-ul este simulat în timeline.
+6. Opțional, SMS real: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` (de exemplu expeditorul alfanumeric `CINC`, SMS într-un singur sens, util când numărul Twilio nu poate trimite SMS). Altfel SMS-ul este simulat în timeline.
 
-**Siguranță:** apelurile și SMS-urile reale pleacă **doar** către `DEMO_PATIENT_PHONE` (și numerele din `CALL_ALLOWLIST`, dacă e setat). Orice alt pacient sintetic este sunat în mod simulat, niciodată pe un telefon real.
+**Siguranță:** apelurile și SMS-urile reale pleacă **doar** către `DEMO_PATIENT_PHONE` și `DEMO_PATIENT_PHONE_2` (și numerele din `CALL_ALLOWLIST`, dacă e setat). Orice alt pacient sintetic este sunat în mod simulat, niciodată pe un telefon real.
 
 Agentul are 7 unelte: `cauta_locuri_disponibile`, `programeaza`, `noteaza_bariera`, `escaladeaza_la_medic`, `detalii_trimitere`, `noteaza_intrebare`, `solicita_reapelare`. Le poți testa fără telefon: `pnpm tsx scripts/agent-chat.ts "replică" …`.
 
@@ -160,13 +162,13 @@ video/              clipul demo (proiect Remotion separat)
 
 ## Teste
 
-- `pnpm test`: teste unitare pentru alerte, motorul de alerte, seed, agent (inclusiv lista de numere permise), webhook, HL7 și securitate/audit.
-- `pnpm e2e`: Playwright la 1920×1080 pe pagini, apel, ceas, securitate și **scenariul demo complet** de la roșu la verde.
+- `pnpm test`: 47 de teste unitare pentru alerte, motorul de alerte, seed, agent (inclusiv lista de numere permise), webhook, HL7 și securitate/audit.
+- `pnpm e2e`: 27 de teste Playwright la 1920×1080 pe pagini, apel, ceas, securitate și **scenariul demo complet** de la roșu la verde.
 - Testele unitare rulează pe PGlite în memorie. Testele e2e merg pe orice server cu `E2E_BASE_URL=<url>` (și parolele în `DEMO_MEDIC_PASSWORD` / `DEMO_ASISTENT_PASSWORD`). Dacă rulezi mai multe procese în paralel, folosește porturi și baze diferite: testele și `demo:reset` resetează baza.
 
 ## Publicare (Vercel + Supabase)
 
-Repo-ul e pe GitHub (`YouFoundTheDev/cinc`, privat) și legat de Vercel (funcții în `fra1`, lângă baza de date). Pe Vercel: Supabase (Postgres) prin `DATABASE_URL` (pooler, portul 6543), serverul FHIR integrat, apeluri reale ElevenLabs + Twilio cu uneltele agentului pe URL-ul Vercel (`PUBLIC_BASE_URL=<url> pnpm elevenlabs:setup`) și SMS cu expeditor alfanumeric (`TWILIO_SMS_FROM`). Variabilele de mediu se setează în Vercel; schema se aplică o dată cu `pnpm db:setup`. Pentru varianta locală cu HAPI și tunel vezi CLAUDE.md.
+Demo live: https://cinc-neon.vercel.app (login cu parolele din variabilele de mediu). Repo-ul e pe GitHub (`YouFoundTheDev/cinc`, privat) și legat de Vercel (funcții în `fra1`, lângă baza de date). Pe Vercel: Supabase (Postgres) prin `DATABASE_URL` (pooler, portul 6543), serverul FHIR integrat, apeluri reale ElevenLabs + Twilio cu uneltele agentului pe URL-ul Vercel (`PUBLIC_BASE_URL=<url> pnpm elevenlabs:setup`) și SMS cu expeditor alfanumeric (`TWILIO_SMS_FROM`). Variabilele de mediu se setează în Vercel; schema se aplică o dată cu `pnpm db:setup`. Pentru varianta locală cu HAPI și tunel vezi CLAUDE.md.
 
 ## Videoclipul demo
 
@@ -175,10 +177,11 @@ Repo-ul e pe GitHub (`YouFoundTheDev/cinc`, privat) și legat de Vercel (funcți
 ## Limite cunoscute
 
 - Prototip de hackathon: nu este conectat la PIAS și nu este un dispozitiv medical.
-- Apelul telefonic real depinde de un tunel public cu URL schimbător (`pnpm tunnel`); verifică ecranul **Sistem** înainte de prezentare.
-- Apelul Claude pentru rezumat a fost verificat prin schemă și flux local; textul generat trebuie oricum validat de medic.
-- SMS-ul real necesită un număr Twilio cu SMS; în demo este simulat.
+- Pe Vercel nu rulează HAPI: FHIR e servit de serverul FHIR integrat (subset: transaction, read, search, metadata), pe Postgres. Local se poate folosi HAPI din Docker.
+- Apelul telefonic real cere ca uneltele agentului să fie accesibile public: pe Vercel e adresa Vercel, local un tunel cu URL schimbător (`pnpm tunnel`). Verifică ecranul **Sistem** înainte de prezentare.
+- Textul rezumatului „Ce s-a schimbat” e generat de un model de limbaj; ce intră în fișă vine din calcul determinist și trebuie oricum validat de medic.
+- SMS-ul real pleacă cu expeditor alfanumeric (fără răspuns) și doar către numerele de demo.
 
 ## Documentație pentru echipă
 
-[README-COLEGI.md](README-COLEGI.md) explică pe înțeles ce face aplicația (pentru cine nu e programator) și conține întrebările probabile ale juriului. [CLAUDE.md](CLAUDE.md) conține contextul complet, deciziile de stack, regulile de lucru și runbook-ul de prezentare; [AGENTS.md](AGENTS.md) conține reperele pentru agenții de cod.
+[CLAUDE.md](CLAUDE.md) conține contextul complet al proiectului: deciziile de stack, scenariul demo, regulile de alertă și detaliile de implementare.

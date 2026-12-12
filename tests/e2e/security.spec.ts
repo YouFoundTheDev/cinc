@@ -92,14 +92,14 @@ test("jurnal de audit: înregistrează deschiderea fișei, apelul, mesajul HL7 �
   await page.getByTestId("audit-verify").click();
   await expect(page.getByTestId("audit-result")).toHaveAttribute("data-ok", "true");
   await expect(page.getByTestId("audit-result")).toContainText("Lanț intact");
-  await page.screenshot({ path: "screenshots/faza5-audit-intact.png" });
+  await page.screenshot({ path: "test-results/screens/faza5-audit-intact.png" });
 
   // alterare simulată → verificarea o detectează
   expect((await request.post("/api/demo/tamper")).ok()).toBeTruthy();
   await page.getByTestId("audit-verify").click();
   await expect(page.getByTestId("audit-result")).toHaveAttribute("data-ok", "false");
   await expect(page.getByTestId("audit-result")).toContainText("Integritate compromisă");
-  await page.screenshot({ path: "screenshots/faza5-audit-alterat.png" });
+  await page.screenshot({ path: "test-results/screens/faza5-audit-alterat.png" });
   expect((await request.delete("/api/demo/tamper")).ok()).toBeTruthy();
   await page.getByTestId("audit-verify").click();
   await expect(page.getByTestId("audit-result")).toHaveAttribute("data-ok", "true");

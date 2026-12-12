@@ -4,7 +4,7 @@ import "dotenv/config";
 import { chromium } from "@playwright/test";
 
 async function main() {
-  const [path = "/", out = "screenshots/shot.png", key] = process.argv.slice(2);
+  const [path = "/", out = "test-results/shot.png", key] = process.argv.slice(2);
   const base = process.env.E2E_BASE_URL ?? "http://localhost:3000";
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1920, height: 1080 }, locale: "ro-RO", timezoneId: "Europe/Bucharest" });
