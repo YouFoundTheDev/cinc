@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { CalendarX2, ChevronRight, CircleCheck, FileCode2, Hourglass, Lock, Search, Siren } from "lucide-react";
+import { CalendarX2, ChevronDown, ChevronRight, CircleCheck, FileCode2, Hourglass, Lock, Search, Siren } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLiveData } from "@/lib/use-live";
 import type { BoardData, BoardItem } from "@/lib/referrals/queries";
@@ -23,6 +23,9 @@ const SUMMARY = [
 export function Dashboard({ initial }: { initial: BoardData }) {
   const [filter, setFilter] = useState<Filter>(null);
   const [query, setQuery] = useState("");
+  const [outOpen, setOutOpen] = useState(true); // banda „Ieșite din circuit” se închide singură pe ecrane scunde (laptop 13")
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (window.innerHeight < 900) setOutOpen(false); }, []);
   const [intro, setIntro] = useState(true); // animația de intrare a cardurilor doar la prima încărcare
   useEffect(() => { const t = setTimeout(() => setIntro(false), 1600); return () => clearTimeout(t); }, []);
   const [flash, setFlash] = useState<Record<string, number>>({});
@@ -47,10 +50,10 @@ export function Dashboard({ initial }: { initial: BoardData }) {
     <div className="flex h-screen flex-col overflow-hidden">
       <div className="masthead shrink-0">
         <AppHeader tone="dark" connected={connected} clockOffsetDays={data.clockOffsetDays} now={data.now} />
-        <section className="grid grid-cols-[560px_1fr] items-center gap-6 px-10 pb-6 pt-1" aria-label="Rezumat priorități">
-          <LiveLoop items={data.items} />
+        <section className="grid grid-cols-[450px_1fr] items-center gap-5 px-5 pb-4 pt-0 min-[1600px]:grid-cols-[560px_1fr] min-[1600px]:gap-6 min-[1600px]:px-10 min-[1600px]:pb-6 min-[1600px]:pt-1" aria-label="Rezumat priorități">
+          <div className="[zoom:0.8] min-[1600px]:[zoom:1]"><LiveLoop items={data.items} /></div>
           <div className="min-w-0">
-            <div className="summary-grid grid grid-cols-3 gap-4">
+            <div className="summary-grid grid grid-cols-3 gap-3 min-[1600px]:gap-4">
               {SUMMARY.map((s) => {
                 const Icon = s.icon;
                 const n = data.counts[s.level];
@@ -63,23 +66,23 @@ export function Dashboard({ initial }: { initial: BoardData }) {
                     aria-pressed={active}
                     data-testid={`summary-${s.level}`}
                     className={cn(
-                      "group/t relative overflow-hidden rounded-2xl border px-5 py-4 text-left backdrop-blur transition-all",
+                      "group/t relative overflow-hidden rounded-2xl border px-4 py-3 text-left backdrop-blur min-[1600px]:px-5 min-[1600px]:py-4 transition-all",
                       n === 0 && !active ? "border-white/10 bg-white/[0.05] text-white/55" : cn(s.on, n > 0 && s.glow),
                       active && "ring-2 ring-white ring-offset-2 ring-offset-[#0C2229]",
                       filter && !active && "opacity-50",
                     )}
                   >
                     <div className="flex items-center gap-2 text-[0.95rem] font-semibold"><Icon className="size-5" aria-hidden />{s.label}</div>
-                    <div className="mt-1 font-heading text-[3.4rem] font-extrabold leading-none tabular-nums text-white" data-testid={`count-${s.level}`}><CountUp value={n} /></div>
-                    <div className="mt-1.5 text-[0.8rem] text-white/60" data-secondary>{s.sub}</div>
+                    <div className="mt-0.5 font-heading text-[2.6rem] font-extrabold min-[1600px]:mt-1 min-[1600px]:text-[3.4rem] leading-none tabular-nums text-white" data-testid={`count-${s.level}`}><CountUp value={n} /></div>
+                    <div className="mt-1 text-[0.8rem] text-white/60 max-[1599px]:hidden" data-secondary>{s.sub}</div>
                   </button>
                 );
               })}
             </div>
-            <label className="mt-4 flex items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.06] px-4 text-white focus-within:ring-2 focus-within:ring-[#5FD0C4]" data-secondary>
+            <label className="mt-3 flex min-[1600px]:mt-4 items-center gap-2.5 rounded-xl border border-white/12 bg-white/[0.06] px-4 text-white focus-within:ring-2 focus-within:ring-[#5FD0C4]" data-secondary>
               <Search className="size-5 shrink-0 text-white/55" aria-hidden />
               <span className="sr-only">Caută pacient sau specialitate</span>
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Caută pacient sau specialitate…" data-testid="board-search" className="w-full bg-transparent py-2.5 text-base outline-none placeholder:text-white/45" />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Caută pacient sau specialitate…" data-testid="board-search" className="w-full bg-transparent py-2 text-base outline-none min-[1600px]:py-2.5 placeholder:text-white/45" />
             </label>
           </div>
         </section>
@@ -97,18 +100,18 @@ export function Dashboard({ initial }: { initial: BoardData }) {
       </AnimatePresence>
 
       <LayoutGroup id="board">
-        <main className="grid min-h-0 flex-1 grid-cols-4 gap-6 px-10 pb-3 pt-5">
+        <main className="grid min-h-0 flex-1 grid-cols-4 gap-5 px-5 pb-3 pt-4 min-[1600px]:gap-6 min-[1600px]:px-10 min-[1600px]:pt-5">
           {STAGES.map((st, ci) => {
             const items = byStage(st.key);
             const closed = st.key === "scrisoare_primita";
             const Icon = st.icon;
             return (
-              <section key={st.key} aria-label={st.label} data-testid={`col-${st.key}`} className={cn("relative flex min-h-0 flex-col rounded-3xl border p-3", closed ? "border-verde/30 bg-gradient-to-b from-verde-soft/70 to-verde-soft/25" : "border-border bg-secondary/55")}>
-                {ci > 0 && <span aria-hidden className="absolute -left-[22px] top-[30px] z-10 grid size-[20px] place-items-center rounded-full bg-ink text-white"><ChevronRight className="size-3.5" /></span>}
-                <header className="mb-3 flex items-center gap-3 px-1">
+              <section key={st.key} aria-label={st.label} data-testid={`col-${st.key}`} className={cn("relative flex min-h-0 flex-col rounded-3xl border p-2.5 min-[1600px]:p-3", closed ? "border-verde/30 bg-gradient-to-b from-verde-soft/70 to-verde-soft/25" : "border-border bg-secondary/55")}>
+                {ci > 0 && <span aria-hidden className="absolute -left-[20px] top-[30px] min-[1600px]:-left-[22px] z-10 grid size-[20px] place-items-center rounded-full bg-ink text-white"><ChevronRight className="size-3.5" /></span>}
+                <header className="mb-2 flex items-center gap-2.5 px-1 min-[1600px]:mb-3 min-[1600px]:gap-3">
                   <LoopMark progress={st.progress} size={32} track className={closed ? "text-verde" : "text-bucla"} />
                   <div className="min-w-0 flex-1 leading-tight">
-                    <h2 className="flex items-center gap-1.5 text-[1.12rem] font-bold text-ink"><Icon className="size-4" aria-hidden />{st.label}</h2>
+                    <h2 className="flex items-center gap-1.5 text-[1.05rem] font-bold text-ink min-[1600px]:text-[1.12rem]"><Icon className="size-4" aria-hidden />{st.label}</h2>
                     <p className="truncate text-[0.8125rem] text-muted-foreground" data-secondary>{st.hint}</p>
                   </div>
                   <span className="rounded-full bg-ink px-2.5 py-0.5 font-heading text-sm font-bold tabular-nums text-white" data-testid={`colcount-${st.key}`}>{items.length}</span>
@@ -123,11 +126,16 @@ export function Dashboard({ initial }: { initial: BoardData }) {
         </main>
 
         {out.length > 0 && (
-          <section className="shrink-0 border-t border-border bg-hartie/70 px-10 py-2.5" aria-label="Ieșite din circuit" data-secondary>
-            <div className="mb-1.5 flex items-center gap-2 text-sm font-semibold text-grafit"><CalendarX2 className="size-4" aria-hidden /><Lock className="size-4" aria-hidden />Ieșite din circuit fără scrisoare · {out.length}</div>
-            <div className="grid auto-cols-[minmax(340px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-1">
-              {out.map((i) => <ReferralCard key={i.id} item={i} compact />)}
-            </div>
+          <section className="shrink-0 border-t border-border bg-hartie/70 px-5 py-2 min-[1600px]:px-10 min-[1600px]:py-2.5" aria-label="Ieșite din circuit" data-secondary>
+            <button type="button" onClick={() => setOutOpen((o) => !o)} aria-expanded={outOpen} data-testid="out-toggle" className="flex w-full items-center gap-2 text-sm font-semibold text-grafit">
+              <CalendarX2 className="size-4" aria-hidden /><Lock className="size-4" aria-hidden />Ieșite din circuit fără scrisoare · {out.length}
+              <ChevronDown className={cn("ml-auto size-4 transition-transform", outOpen && "rotate-180")} aria-hidden /><span className="sr-only">{outOpen ? "Ascunde" : "Arată"}</span>
+            </button>
+            {outOpen && (
+              <div className="mt-1.5 grid auto-cols-[minmax(340px,1fr)] grid-flow-col gap-3 overflow-x-auto pb-1">
+                {out.map((i) => <ReferralCard key={i.id} item={i} compact />)}
+              </div>
+            )}
           </section>
         )}
       </LayoutGroup>

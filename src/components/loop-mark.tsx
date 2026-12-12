@@ -53,8 +53,8 @@ export function Wordmark({ className, tagline = false, dark = false }: { classNa
     <div className={cn("flex items-center gap-3", dark ? "text-[#5FD0C4]" : "text-bucla", className)}>
       <LoopMark size={42} title="CINC" />
       <div className="leading-none">
-        <div className={cn("font-heading text-[2rem] font-extrabold tracking-[0.04em]", dark ? "text-white" : "text-ink")}>CINC</div>
-        {tagline && <div className={cn("mt-1.5 text-[0.9rem]", dark ? "text-white/60" : "text-muted-foreground")}>Electronic nu înseamnă urmărit</div>}
+        <div className={cn("font-heading text-[1.75rem] font-extrabold tracking-[0.04em] min-[1600px]:text-[2rem]", dark ? "text-white" : "text-ink")}>CINC</div>
+        {tagline && <div className={cn("mt-1.5 text-[0.9rem] max-[1599px]:hidden", dark ? "text-white/60" : "text-muted-foreground")}>Electronic nu înseamnă urmărit</div>}
       </div>
     </div>
   );

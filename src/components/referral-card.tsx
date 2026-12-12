@@ -37,7 +37,7 @@ export function ReferralCard({ item, flash, compact, index = 0, intro = false }:
         data-status={item.status}
         className={cn(
           "group relative overflow-hidden rounded-2xl border bg-hartie shadow-[0_1px_0_rgba(20,48,58,0.04),0_8px_20px_-14px_rgba(20,48,58,0.35)] transition-all hover:-translate-y-px hover:shadow-[0_10px_26px_-12px_rgba(20,48,58,0.45)] focus-within:shadow-md",
-          compact ? "px-3.5 py-3" : "px-4 py-3.5",
+          compact ? "px-3.5 py-3" : "px-3.5 py-2.5 min-[1600px]:px-4 min-[1600px]:py-3.5",
           level === "rosu" && "animate-pulso-rosu border-rosu/70 bg-[#FFF7F5]",
           level === "galben" && "border-galben/30",
           level === "verde" && "border-verde/25",
@@ -56,8 +56,8 @@ export function ReferralCard({ item, flash, compact, index = 0, intro = false }:
               </div>
               <PriorityChip priority={item.priority} className="shrink-0" />
             </div>
-            {!compact && <p className="mt-1.5 line-clamp-2 text-[0.9rem] leading-snug text-ink/75">{item.reason}</p>}
-            <div className="mt-2 flex flex-col gap-1.5">
+            {!compact && <p className="mt-1 line-clamp-1 text-[0.875rem] leading-snug min-[1600px]:mt-1.5 min-[1600px]:line-clamp-2 min-[1600px]:text-[0.9rem] text-ink/75">{item.reason}</p>}
+            <div className="mt-1.5 flex flex-col gap-1 min-[1600px]:mt-2 min-[1600px]:gap-1.5">
               <AlertBadge item={item} className="w-fit max-w-full" />
               {item.pendingLetterId && <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-ink px-2.5 py-1 text-[0.8125rem] font-medium text-white" data-testid="pending-chip"><FileCode2 className="size-4 text-[#5FD0C4]" aria-hidden />Scrisoare de validat</span>}
               <div className="truncate text-[0.8125rem] text-muted-foreground" data-secondary>{dateLine(item)}</div>

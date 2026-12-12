@@ -38,25 +38,25 @@ export function AppHeader({ connected, clockOffsetDays, now, tone = "light" }: {
   }, []);
   const moreOn = MORE.some((m) => path.startsWith(m.href));
   return (
-    <header className={dark ? "flex h-[72px] shrink-0 items-center justify-between px-10 text-white" : "flex h-[76px] shrink-0 items-center justify-between border-b border-border bg-hartie px-10"} data-secondary-keep>
-      <Link href="/" aria-label="CINC — pagina principală"><Wordmark tagline dark={dark} /></Link>
-      <nav aria-label="Navigare principală" className="flex items-center gap-1" data-secondary data-testid="main-nav">
+    <header className={dark ? "flex h-[72px] shrink-0 items-center justify-between gap-3 px-5 text-white min-[1600px]:px-10" : "flex h-[76px] shrink-0 items-center justify-between gap-3 border-b border-border bg-hartie px-5 min-[1600px]:px-10"} data-secondary-keep>
+      <Link href="/" aria-label="CINC — pagina principală" className="shrink-0"><Wordmark tagline dark={dark} /></Link>
+      <nav aria-label="Navigare principală" className="flex items-center gap-0.5 min-[1600px]:gap-1" data-secondary data-testid="main-nav">
         {NAV.map((n) => {
           const Icon = n.icon; const on = n.match(path);
           return (
             <Link key={n.href} href={n.href} aria-current={on ? "page" : undefined}
               className={dark
-                ? `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[0.95rem] font-medium transition-colors ${on ? "bg-white/14 text-white" : "text-white/65 hover:bg-white/8 hover:text-white"}`
-                : `inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-[0.95rem] font-medium transition-colors ${on ? "bg-secondary text-ink" : "text-ink/65 hover:bg-secondary hover:text-ink"}`}>
-              <Icon className="size-4" aria-hidden />{n.label}
+                ? `inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[0.9rem] whitespace-nowrap min-[1600px]:px-3 min-[1600px]:text-[0.95rem] font-medium transition-colors ${on ? "bg-white/14 text-white" : "text-white/65 hover:bg-white/8 hover:text-white"}`
+                : `inline-flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-[0.9rem] whitespace-nowrap min-[1600px]:px-3 min-[1600px]:text-[0.95rem] font-medium transition-colors ${on ? "bg-secondary text-ink" : "text-ink/65 hover:bg-secondary hover:text-ink"}`}>
+              <Icon className="size-4 max-[1535px]:hidden" aria-hidden />{n.label}
             </Link>
           );
         })}
         <div className="relative" ref={moreRef}>
           <button type="button" onClick={() => setMoreOpen((o) => !o)} aria-expanded={moreOpen} data-testid="nav-more"
             className={dark
-              ? `inline-flex items-center gap-1 rounded-lg px-3 py-2 text-[0.95rem] font-medium transition-colors ${moreOn ? "bg-white/14 text-white" : "text-white/65 hover:bg-white/8 hover:text-white"}`
-              : `inline-flex items-center gap-1 rounded-lg px-3 py-2 text-[0.95rem] font-medium transition-colors ${moreOn ? "bg-secondary text-ink" : "text-ink/65 hover:bg-secondary hover:text-ink"}`}>
+              ? `inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-[0.9rem] whitespace-nowrap min-[1600px]:px-3 min-[1600px]:text-[0.95rem] font-medium transition-colors ${moreOn ? "bg-white/14 text-white" : "text-white/65 hover:bg-white/8 hover:text-white"}`
+              : `inline-flex items-center gap-1 rounded-lg px-2.5 py-2 text-[0.9rem] whitespace-nowrap min-[1600px]:px-3 min-[1600px]:text-[0.95rem] font-medium transition-colors ${moreOn ? "bg-secondary text-ink" : "text-ink/65 hover:bg-secondary hover:text-ink"}`}>
             Mai mult<ChevronDown className="size-4" aria-hidden />
           </button>
           {moreOpen && (
@@ -68,13 +68,13 @@ export function AppHeader({ connected, clockOffsetDays, now, tone = "light" }: {
           )}
         </div>
       </nav>
-      <div className="flex items-center gap-5">
+      <div className="flex shrink-0 items-center gap-3 min-[1600px]:gap-5">
         <ClockChip offsetDays={clockOffsetDays} now={now} dark={dark} />
         <LiveDot connected={connected} dark={dark} />
         <InboxBell dark={dark} />
         {user && (
-          <div className={dark ? "flex items-center gap-3 border-l border-white/15 pl-5" : "flex items-center gap-3 border-l border-border pl-5"} data-testid="user-chip">
-            <div className="text-right leading-tight">
+          <div className={dark ? "flex items-center gap-3 border-l border-white/15 pl-3 min-[1600px]:pl-5" : "flex items-center gap-3 border-l border-border pl-3 min-[1600px]:pl-5"} data-testid="user-chip">
+            <div className="text-right leading-tight max-[1499px]:hidden">
               <div className={dark ? "text-sm font-medium text-white" : "text-sm font-medium text-ink"}>{user.name}</div>
               <div className={dark ? "text-xs text-white/60" : "text-xs text-muted-foreground"} data-testid="user-role">{user.role === "medic" ? "medic de familie" : "asistentă medicală"}</div>
             </div>
