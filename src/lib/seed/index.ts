@@ -56,12 +56,12 @@ export function seedDatabase(base: Date = new Date()) {
 
       ev("emisa", issued, CABINET.doctorName, `Bilet de trimitere emis — ${r.specialty}`,
         `${r.priority === "normala" ? "Prioritate normală" : r.priority === "urgenta" ? "URGENTĂ" : "ONCOLOGICĂ"} · ${r.reason}`);
-      if (r.barrier) ev("bariera", addDays(issued, Math.min(r.ago, 6)), "Asistentă", `Barieră notată: ${r.barrier}`, r.barrierNote);
+      if (r.barrier) ev("bariera", addDays(issued, Math.min(r.ago, 6)), "Asistent(ă)", `Barieră notată: ${r.barrier}`, r.barrierNote);
       if (sched) ev("programata", addDays(issued, Math.min(2, r.ago)), "PIAS", `Programat la ${r.place}`, `${sched.toLocaleDateString("ro-RO")} ora 10:30`);
       if (perf) ev("efectuata", perf, "PIAS", "Serviciu efectuat", "Biletul a ieșit din circuit în PIAS");
       if (letter) ev("scrisoare_primita", letter, "Conector HL7", "Scrisoare medicală primită și validată", "Circuit închis");
       if (r.state === "expirata") ev("expirata", expires, "Sistem", "Bilet expirat fără programare", "Valabilitate 30 de zile depășită");
-      if (r.state === "blocata") ev("nota", addDays(issued, 3), "Asistentă", "Trimitere blocată", r.blocked);
+      if (r.state === "blocata") ev("nota", addDays(issued, 3), "Asistent(ă)", "Trimitere blocată", r.blocked);
 
       const last = [issued, sched && addDays(issued, 2), perf, letter, r.state === "expirata" ? expires : null]
         .filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime()).pop()!;

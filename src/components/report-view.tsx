@@ -50,8 +50,8 @@ export function ReportView({ initial, now, clockOffsetDays }: { initial: Report;
 
         <section className="rounded-2xl border border-border bg-hartie p-6" aria-label="De ce se blochează pacienții">
           <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-ink"><Hourglass className="size-5 text-bucla" aria-hidden />De ce se blochează pacienții</h2>
-          {r.barriers.length ? r.barriers.map((b) => <Bar key={b.label} label={b.label[0].toUpperCase() + b.label.slice(1)} n={b.n} max={maxB} color="#B7791F" />) : <p className="py-6 text-muted-foreground">Nicio barieră notată încă. Apar când agentul AI sau asistenta o înregistrează.</p>}
-          <p className="mt-3 text-sm text-muted-foreground">Barierele sunt notate de agentul vocal în timpul apelului și de asistentă în fișă.</p>
+          {r.barriers.length ? r.barriers.map((b) => <Bar key={b.label} label={b.label[0].toUpperCase() + b.label.slice(1)} n={b.n} max={maxB} color="#B7791F" />) : <p className="py-6 text-muted-foreground">Nicio barieră notată încă. Apar când agentul AI sau asistentul o înregistrează.</p>}
+          <p className="mt-3 text-sm text-muted-foreground">Barierele sunt notate de agentul vocal în timpul apelului și de asistent(ă) în fișă.</p>
         </section>
 
         <section className="rounded-2xl border border-border bg-hartie p-6" aria-label="Agentul vocal AI">

@@ -43,7 +43,7 @@ export default function ConformitatePage() {
           </ul>
         </Card>
         <Card icon={Fingerprint} title="Roluri și acces" testid="conf-roluri">
-          <table className="w-full text-left text-[0.92rem]"><thead className="text-muted-foreground"><tr><th className="py-1 font-medium">Acțiune</th><th className="py-1 font-medium">Medic</th><th className="py-1 font-medium">Asistentă</th></tr></thead>
+          <table className="w-full text-left text-[0.92rem]"><thead className="text-muted-foreground"><tr><th className="py-1 font-medium">Acțiune</th><th className="py-1 font-medium">Medic</th><th className="py-1 font-medium">Asistent(ă)</th></tr></thead>
             <tbody className="divide-y divide-border">
               {[["Vede panoul și fișele", "da", "da"], ["Sună pacientul, notează, emite trimitere", "da", "da"], ["Validează rezumatul HL7 / închide circuitul", "da", "nu"], ["Vede și verifică jurnalul de audit", "da", "nu"], ["Mută manual starea unei trimiteri", "da", "nu"]].map(([a, m, n]) => (
                 <tr key={a}><td className="py-1.5">{a}</td><td className="py-1.5 font-semibold text-verde">{m}</td><td className={`py-1.5 font-semibold ${n === "da" ? "text-verde" : "text-rosu"}`}>{n}</td></tr>

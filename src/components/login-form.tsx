@@ -26,7 +26,7 @@ export function LoginForm({ devDefaults }: { devDefaults: boolean }) {
       <fieldset className="mt-7">
         <legend className="mb-2 text-sm font-medium text-ink">Rol</legend>
         <div className="grid grid-cols-2 gap-2">
-          {[["medic", "Medic"], ["asistent", "Asistentă"]].map(([v, l]) => (
+          {[["medic", "Medic"], ["asistent", "Asistent(ă)"]].map(([v, l]) => (
             <label key={v} className={cn("cursor-pointer rounded-lg border px-4 py-2.5 text-center font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring", username === v ? "border-bucla bg-accent text-ink" : "border-border bg-hartie text-ink/70 hover:bg-secondary")}>
               <input type="radio" name="rol" value={v} checked={username === v} onChange={() => setUsername(v)} className="sr-only" />{l}
             </label>

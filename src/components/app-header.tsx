@@ -76,7 +76,7 @@ export function AppHeader({ connected, clockOffsetDays, now, tone = "light" }: {
           <div className={dark ? "flex items-center gap-3 border-l border-white/15 pl-3 min-[1600px]:pl-5" : "flex items-center gap-3 border-l border-border pl-3 min-[1600px]:pl-5"} data-testid="user-chip">
             <div className="text-right leading-tight max-[1499px]:hidden">
               <div className={dark ? "text-sm font-medium text-white" : "text-sm font-medium text-ink"}>{user.name}</div>
-              <div className={dark ? "text-xs text-white/60" : "text-xs text-muted-foreground"} data-testid="user-role">{user.role === "medic" ? "medic de familie" : "asistentă medicală"}</div>
+              <div className={dark ? "text-xs text-white/60" : "text-xs text-muted-foreground"} data-testid="user-role">{user.role === "medic" ? "medic de familie" : "asistent(ă) medical(ă)"}</div>
             </div>
             <div aria-hidden className={dark ? "grid size-10 place-items-center rounded-full bg-[#5FD0C4] font-heading text-sm font-bold text-ink" : "grid size-10 place-items-center rounded-full bg-ink font-heading text-sm font-bold text-white"}>{initials(user.name)}</div>
             <button type="button" aria-label="Deconectare" title="Deconectare" data-testid="logout" data-secondary onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); router.replace("/login"); router.refresh(); }} className={dark ? "rounded-md p-2 text-white/60 hover:bg-white/10 hover:text-white" : "rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-ink"}><LogOut className="size-5" /></button>
