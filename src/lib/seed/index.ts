@@ -32,12 +32,15 @@ export async function seedDatabase(base: Date = new Date()): Promise<void> {
       { id: "u-asistent", username: "asistent", displayName: CABINET.nurseName, role: "asistent" },
     ]);
 
-    // Pacienți (CNP sintetic, cifră de control invalidă). Telefonul lui Elena vine din .env pentru apelul real.
+    // Pacienți (CNP sintetic, cifră de control invalidă). Telefonul lui Elena (DEMO_PATIENT_PHONE) și al Rodicăi Diaconu (DEMO_PATIENT_PHONE_2) vin din .env pentru apelurile reale.
     await tx.insert(schema.patients).values(
       PATIENTS.map((p, i) => ({
         id: p.id, lastName: p.lastName, firstName: p.firstName, sex: p.sex, birthDate: p.birthDate,
         cnp: syntheticCnp(p.sex, p.birthDate, 40, 100 + i),
-        phone: i === 0 && process.env.DEMO_PATIENT_PHONE ? process.env.DEMO_PATIENT_PHONE : `+40700000${String(100 + i).slice(-3)}`,
+        phone: i === 0 && process.env.DEMO_PATIENT_PHONE ? process.env.DEMO_PATIENT_PHONE
+          // al doilea număr real de demo (o colegă): pacienta Rodica Diaconu (Oftalmologie, trimiterea r-004)
+          : p.lastName === "Diaconu" && p.firstName === "Rodica" && process.env.DEMO_PATIENT_PHONE_2 ? process.env.DEMO_PATIENT_PHONE_2
+          : `+40700000${String(100 + i).slice(-3)}`,
         city: p.city, medications: p.meds, conditions: p.conditions,
       })),
     );

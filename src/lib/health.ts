@@ -65,8 +65,9 @@ export async function runHealthChecks(): Promise<Check[]> {
       return { status: eff.mode === "telefon" ? "ok" : "warn", detail: `cerut: ${req} · efectiv: ${eff.mode}${eff.reason ? ` (${eff.reason})` : ""}` };
     }),
     run("sig", "Siguranță apeluri", async () => {
-      const ph = process.env.DEMO_PATIENT_PHONE;
-      return ph ? { status: "ok", detail: `apelurile reale merg doar către ${ph.slice(0, 5)}…${ph.slice(-3)}; ceilalți pacienți: simulat` } : { status: "warn", detail: "DEMO_PATIENT_PHONE lipsește: nicio convorbire reală nu poate porni" };
+      const phones = [process.env.DEMO_PATIENT_PHONE, process.env.DEMO_PATIENT_PHONE_2].filter((x): x is string => !!x);
+      const ph = phones.map((x) => `${x.slice(0, 5)}…${x.slice(-3)}`).join(" și ");
+      return phones.length ? { status: "ok", detail: `apelurile reale merg doar către ${ph}; ceilalți pacienți: simulat` } : { status: "warn", detail: "DEMO_PATIENT_PHONE lipsește: nicio convorbire reală nu poate porni" };
     }),
     run("secrete", "Secrete și conturi", async () => {
       const missing = ["SESSION_SECRET", "TOOLS_SHARED_SECRET", "DEMO_MEDIC_PASSWORD", "DEMO_ASISTENT_PASSWORD"].filter((k) => !process.env[k]);

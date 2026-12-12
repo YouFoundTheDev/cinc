@@ -97,7 +97,9 @@ describe("siguranță: apeluri reale doar către numărul demo", () => {
   it("un pacient sintetic NU este sunat pe telefon, ci simulat", async () => {
     process.env.DEMO_PATIENT_PHONE = "+40700000001";
     const { realContactAllowed } = await import("@/lib/voice/context");
+    process.env.DEMO_PATIENT_PHONE_2 = "+40700000002";
     expect(realContactAllowed("+40700000001")).toBe(true);
+    expect(realContactAllowed("+40 700 000 002")).toBe(true);
     expect(realContactAllowed("+40 700 000 001")).toBe(true);
     expect(realContactAllowed("+40700000101")).toBe(false);
     process.env.ELEVENLABS_API_KEY = "k"; process.env.ELEVENLABS_AGENT_ID = "a"; process.env.ELEVENLABS_AGENT_PHONE_NUMBER_ID = "p";
