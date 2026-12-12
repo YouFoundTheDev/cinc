@@ -129,3 +129,25 @@ describe("unelte noi ale agentului (întrebări, reapelare, detalii)", () => {
     expect(ev.some((e) => e.type === "reapelare" && (e.detail ?? "").includes("mâine"))).toBe(true);
   });
 });
+
+describe("Inbox pentru medic", () => {
+  it("predările agentului apar în inbox, urgente primele; rezolvarea unei escaladări scoate alerta roșie", async () => {
+    const { TOOLS } = await import("@/lib/voice/tools");
+    const { getInbox, resolveInboxItem } = await import("@/lib/inbox");
+    const { getBoard } = await import("@/lib/referrals/queries");
+    TOOLS.noteaza_intrebare({ referral_id: "r-002", intrebare: "Pot lua pastila înainte de consult?", urgenta: "normala" });
+    TOOLS.escaladeaza_la_medic({ referral_id: "r-001", motiv: "dureri noi" });
+    TOOLS.solicita_reapelare({ referral_id: "r-003", interval: "mâine" });
+    let inbox = getInbox();
+    expect(inbox.length).toBe(3);
+    expect(inbox[0].kind).toBe("escaladare");
+    expect(inbox[0].urgent).toBe(true);
+    expect(getBoard().items.find((i) => i.id === "r-001")!.alert.code).toBe("escaladata");
+    resolveInboxItem(Number(inbox[0].id.slice(2)), { name: "Dr. Test", role: "medic" }, "Am sunat pacienta");
+    inbox = getInbox();
+    expect(inbox.length).toBe(2);
+    expect(inbox.some((i) => i.kind === "escaladare")).toBe(false);
+    expect(getBoard().items.find((i) => i.id === "r-001")!.alert.code).not.toBe("escaladata"); // rămâne roșu doar prin regula de 7 zile, nu prin predare
+    expect(() => resolveInboxItem(999999, { name: "x", role: "medic" })).toThrow();
+  });
+});

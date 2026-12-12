@@ -30,7 +30,7 @@ test.describe("neautentificat", () => {
     await page.getByTestId("login-password").fill(creds.medic);
     await page.getByTestId("login-submit").click();
     await expect(page.getByTestId("user-role")).toHaveText("medic de familie");
-    await expect(page.getByRole("link", { name: "Jurnal de audit" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Audit", exact: true })).toBeVisible();
     await page.getByTestId("logout").click();
     await expect(page).toHaveURL(/\/login/);
   });
@@ -55,7 +55,7 @@ test.describe("asistentă", () => {
     const { letterId } = await send.json();
     await page.goto(`/hl7/${letterId}`);
     await expect(page.getByTestId("user-role")).toHaveText("asistentă medicală");
-    await expect(page.getByRole("link", { name: "Jurnal de audit" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Audit", exact: true })).toHaveCount(0);
     // rezumatul poate veni de la Claude (OpenRouter) sau local: așteptăm să fie gata, indiferent de formulare
   await expect(page.getByTestId("hl7-review")).toBeEnabled({ timeout: 90_000 });
     await page.getByTestId("hl7-review").click();

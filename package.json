@@ -16,7 +16,8 @@
     "elevenlabs:setup": "tsx scripts/elevenlabs-setup.ts",
     "demo:fresh": "rm -f data/cinc.db data/cinc.db-wal data/cinc.db-shm && pnpm setup",
     "elevenlabs:import-sip": "tsx scripts/elevenlabs-import-sip.ts",
-    "tunnel": "bash scripts/tunnel.sh"
+    "tunnel": "bash scripts/tunnel.sh",
+    "tunnel:watch": "bash scripts/tunnel-watch.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

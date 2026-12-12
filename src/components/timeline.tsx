@@ -1,5 +1,5 @@
 import {
-  BadgeCheck, CalendarCheck, HelpCircle, PhoneIncoming, CalendarX2, FileCode2, FileOutput, MailCheck, MessageSquare, Phone, PhoneOff,
+  BadgeCheck, CalendarCheck, CheckCheck, HelpCircle, PhoneIncoming, CalendarX2, FileCode2, FileOutput, MailCheck, MessageSquare, Phone, PhoneOff,
   Search, ShieldAlert, Siren, StickyNote, Stethoscope, TriangleAlert, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -23,6 +23,7 @@ export const ICONS: Record<string, { icon: LucideIcon; tone: string; label: stri
   validata: { icon: BadgeCheck, tone: "bg-verde-soft text-verde", label: "Validare" },
   expirata: { icon: CalendarX2, tone: "bg-grafit-soft text-grafit", label: "Expirare" },
   sms: { icon: MessageSquare, tone: "bg-accent text-bucla", label: "SMS" },
+  rezolvat: { icon: CheckCheck, tone: "bg-verde-soft text-verde", label: "Rezolvat" },
   intrebare: { icon: HelpCircle, tone: "bg-galben-soft text-galben", label: "Întrebare" },
   reapelare: { icon: PhoneIncoming, tone: "bg-accent text-bucla", label: "Reapelare" },
   nota: { icon: StickyNote, tone: "bg-grafit-soft text-grafit", label: "Notă" },

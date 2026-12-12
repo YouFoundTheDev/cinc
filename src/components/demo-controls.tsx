@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarPlus, FileCode2, Headphones, Phone, Presentation, RotateCcw, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { useLiveEvents } from "@/lib/use-live";
+import { Check, ListChecks, CalendarPlus, FileCode2, Headphones, Phone, Presentation, RotateCcw, ShieldAlert, ShieldCheck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type DemoState = { clockOffsetDays: number; now: string; fhir: boolean };
@@ -19,6 +20,7 @@ export function DemoControls() {
   const [open, setOpen] = useState(false);
   const [presentation, setPresentation] = useState(false);
   const [pill, setPill] = useState(false);
+  const [steps, setSteps] = useState<boolean[]>([false, false, false, false]);
   const [state, setState] = useState<DemoState | null>(null);
   const [callMode, setCallMode] = useState<CallModeState | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -53,6 +55,10 @@ export function DemoControls() {
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reîncarcăm starea demo la deschiderea panoului
   useEffect(() => { if (open) refresh(); }, [open, refresh]);
+  useLiveEvents((e) => {
+    if (e.kind === "demo.reset") setSteps([false, false, false, false]);
+    if (e.kind === "circuit.closed") setSteps([true, true, true, true]);
+  });
 
   const run = async (label: string, url: string, body?: unknown, doneNote?: (j: Record<string, unknown>) => string, method = "POST") => {
     setBusy(label); setNote(null);
@@ -85,7 +91,33 @@ export function DemoControls() {
               <button type="button" onClick={() => setOpen(false)} aria-label="Închide panoul demo" className="rounded-md p-1 text-white/70 hover:bg-white/10 hover:text-white"><X className="size-5" /></button>
             </div>
 
-            <div className="space-y-4">
+            <div className="max-h-[78vh] space-y-4 overflow-y-auto pr-1">
+              <div className="rounded-xl bg-white/[0.07] p-3" data-testid="guided">
+                <div className="mb-2 flex items-center gap-1.5 text-sm font-semibold"><ListChecks className="size-4" aria-hidden />Scenariu ghidat (dna Ionescu)</div>
+                {([
+                  ["Ziua +14: alerta roșie", async () => { await fetch("/api/demo/clock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ addDays: 14 }) }); }],
+                  ["Sună pacientul (agentul AI)", async () => { await fetch("/api/calls", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ referralId: "r-001" }) }); setOpen(false); }],
+                  ["Ziua +21 și mesajele HL7", async () => {
+                    await fetch("/api/demo/clock", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ addDays: 7 }) });
+                    const j = await (await fetch("/api/demo/hl7", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ referralId: "r-001" }) })).json();
+                    if (j.letterId) { setOpen(false); router.push(`/hl7/${j.letterId}`); }
+                  }],
+                  ["Medicul validează (pe ecranul HL7)", null],
+                ] as const).map(([label, fn], i) => {
+                  const next = steps.findIndex((x) => !x) === i;
+                  return (
+                    <div key={label} className="flex items-center gap-2 py-1">
+                      <span className={cn("grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold", steps[i] ? "bg-[#5FD0C4] text-ink" : next ? "bg-white text-ink" : "bg-white/15 text-white/70")}>{steps[i] ? <Check className="size-3.5" aria-hidden /> : i + 1}</span>
+                      <span className={cn("flex-1 text-sm", steps[i] && "text-white/55 line-through")}>{label}</span>
+                      {fn && (
+                        <button type="button" disabled={!!busy || steps[i]} data-testid={`guided-${i + 1}`}
+                          onClick={async () => { setBusy(`g${i}`); try { await fn(); setSteps((s) => s.map((x, k) => (k === i ? true : x))); } finally { setBusy(null); refresh(); } }}
+                          className={cn("rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-40", next ? "bg-[#5FD0C4] text-ink hover:bg-[#7ADBD0]" : "bg-white/10 hover:bg-white/20")}>Execută</button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
               <div>
                 <div className="mb-2 flex items-baseline justify-between text-sm">
                   <span className="flex items-center gap-1.5 font-medium"><CalendarPlus className="size-4" aria-hidden />Ceas demo</span>

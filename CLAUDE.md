@@ -103,6 +103,12 @@ pnpm tsx scripts/shot.ts / screenshots/x.png [taste]   # screenshot 1920×1080
 - **Audit** (`src/lib/audit.ts`): tabel append-only (triggere SQLite resping UPDATE/DELETE), fiecare intrare = `sha256([seq, ts, cine, rol, acțiune, subiect, scop, date, hash_precedent])`. „Verifică integritatea jurnalului” recalculează tot lanțul și indică intrarea ruptă. Se loghează: login/logout, deschidere fișă, apel, acțiunile agentului (programare, barieră, escaladare), mesaj HL7 primit/respins, vizualizare HL7, validare/respingere, ceas demo, reset. În jurnal intră **doar id-uri și categorii de date, niciodată CNP sau conținut clinic**.
 - `demo:reset` **nu șterge** jurnalul (altfel „append-only” ar fi o minciună). Pentru un jurnal curat înainte de prezentare: `pnpm demo:fresh` (recreează baza de date). Panoul D are „Alterează jurnalul / Restabilește” ca să arăți juriului că verificarea prinde manipularea.
 
+## Ecrane (navigare în header)
+
+Panou · Trimiteri (filtre + „Trimitere nouă”) · Pacienți · Apeluri (istoric + transcript) · Mesaje HL7 · Raport (indicatori live) · Audit (medic) · Mai mult → Securitate și conformitate, Sistem (verificare înainte de prezentare). Clopoțelul din header = **Inbox**: predările agentului AI (escaladări, întrebări, reapelări) și scrisorile de validat; „Marchează rezolvat” scoate o escaladare din alerta roșie. Inbox-ul e derivat din evenimente (nu are tabel propriu).
+- Agentul are 7 unelte: `cauta_locuri_disponibile`, `programeaza`, `noteaza_bariera`, `escaladeaza_la_medic`, `detalii_trimitere`, `noteaza_intrebare`, `solicita_reapelare`. Test în mod text, fără telefon: `pnpm tsx scripts/agent-chat.ts "replică" …`.
+- Tunel: `pnpm tunnel` (pornește + actualizează agentul), `pnpm tunnel:watch` (îl repornește automat dacă pică). Verificare completă: ecranul **Sistem**.
+
 ## Videoclip demo (Remotion, `video/`)
 
 - 1920×1080, 30 fps, ~88 s, în română: `video/out/cinc-demo.mp4`. Proiect Remotion separat (`npm`, nu pnpm); detalii în `video/README.md`.
