@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { sqlite } from "./db";
-import { markDirty } from "./db/persist";
+import { asc, desc, eq, sql } from "drizzle-orm";
+import { db, ready, schema } from "./db";
 
 /**
  * Jurnal de audit append-only, înlănțuit prin hash: fiecare intrare conține hash-ul celei precedente.
- *  - „append-only” e impus în baza de date prin triggere care resping UPDATE/DELETE;
+ *  - „append-only” e impus în baza de date prin triggere Postgres care resping UPDATE/DELETE (vezi db/ddl.ts);
  *  - integritatea se verifică recalculând toate hash-urile (verifyAuditChain).
  */
 export const GENESIS = "0".repeat(64);
@@ -24,36 +24,37 @@ export function computeHash(r: Omit<AuditRow, "hash">): string {
   return createHash("sha256").update(JSON.stringify([r.seq, r.ts, r.actor, r.role, r.action, r.subject, r.purpose, r.data, r.prev_hash])).digest("hex");
 }
 
-export function ensureAuditTriggers() {
-  sqlite.exec(`
-    CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
-    BEGIN SELECT RAISE(ABORT, 'Jurnalul de audit este append-only: modificarea este interzisă'); END;
-    CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log
-    BEGIN SELECT RAISE(ABORT, 'Jurnalul de audit este append-only: ștergerea este interzisă'); END;
-  `);
-}
+const toRow = (r: typeof schema.auditLog.$inferSelect): AuditRow => ({
+  seq: r.seq, ts: r.ts, actor: r.actor, role: r.role, action: r.action, subject: r.subject, purpose: r.purpose, data: r.data, prev_hash: r.prevHash, hash: r.hash,
+});
 
-const append = (input: AuditInput) => sqlite.transaction(() => {
-  ensureAuditTriggers();
-  const last = sqlite.prepare("SELECT seq, hash FROM audit_log ORDER BY seq DESC LIMIT 1").get() as { seq: number; hash: string } | undefined;
-  const base = {
-    seq: (last?.seq ?? 0) + 1, ts: new Date().toISOString(), actor: input.actor, role: input.role, action: input.action,
-    subject: input.subject ?? null, purpose: input.purpose, data: input.data ?? null, prev_hash: last?.hash ?? GENESIS,
-  };
-  const row: AuditRow = { ...base, hash: computeHash(base) };
-  sqlite.prepare("INSERT INTO audit_log (seq, ts, actor, role, action, subject, purpose, data, prev_hash, hash) VALUES (@seq, @ts, @actor, @role, @action, @subject, @purpose, @data, @prev_hash, @hash)").run(row);
-  return row;
-})();
+const append = async (input: AuditInput): Promise<AuditRow> => {
+  await ready;
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(7001)`); // serializează scrierile din toate instanțele (lanțul de hash)
+    const [last] = await tx.select({ seq: schema.auditLog.seq, hash: schema.auditLog.hash }).from(schema.auditLog).orderBy(desc(schema.auditLog.seq)).limit(1);
+    const base = {
+      seq: (last?.seq ?? 0) + 1, ts: new Date().toISOString(), actor: input.actor, role: input.role, action: input.action,
+      subject: input.subject ?? null, purpose: input.purpose, data: input.data ?? null, prev_hash: last?.hash ?? GENESIS,
+    };
+    const row: AuditRow = { ...base, hash: computeHash(base) };
+    await tx.insert(schema.auditLog).values({
+      seq: row.seq, ts: row.ts, actor: row.actor, role: row.role, action: row.action, subject: row.subject, purpose: row.purpose, data: row.data, prevHash: row.prev_hash, hash: row.hash,
+    });
+    return row;
+  });
+};
 
-/** Adaugă o intrare. Nu aruncă: o eroare de audit nu trebuie să blocheze fluxul clinic, dar se raportează în log. */
-export function audit(input: AuditInput): AuditRow | null {
-  try { const r = append(input); markDirty(); return r; } catch (e) { console.error("[audit] scriere eșuată:", (e as Error).message); return null; }
+/** Adaugă o intrare. Nu aruncă: o eroare de audit nu trebuie să blocheze fluxul clinic, dar se raportează în log. Trebuie `await`-at. */
+export async function audit(input: AuditInput): Promise<AuditRow | null> {
+  try { return await append(input); } catch (e) { console.error("[audit] scriere eșuată:", (e as Error).message); return null; }
 }
 
 export type Verification = { ok: boolean; count: number; lastHash: string | null; brokenAt?: number; reason?: string };
 
-export function verifyAuditChain(): Verification {
-  const rows = sqlite.prepare("SELECT seq, ts, actor, role, action, subject, purpose, data, prev_hash, hash FROM audit_log ORDER BY seq ASC").all() as AuditRow[];
+export async function verifyAuditChain(): Promise<Verification> {
+  await ready;
+  const rows = (await db.select().from(schema.auditLog).orderBy(asc(schema.auditLog.seq))).map(toRow);
   let prev = GENESIS, expectedSeq = 1;
   for (const r of rows) {
     if (r.seq !== expectedSeq) return { ok: false, count: rows.length, lastHash: null, brokenAt: r.seq, reason: `Intrare lipsă sau ștearsă înainte de #${r.seq} (se aștepta #${expectedSeq})` };
@@ -65,36 +66,40 @@ export function verifyAuditChain(): Verification {
   return { ok: true, count: rows.length, lastHash: rows.length ? rows[rows.length - 1].hash : GENESIS };
 }
 
-export function listAudit(limit = 200): AuditRow[] {
-  return sqlite.prepare("SELECT seq, ts, actor, role, action, subject, purpose, data, prev_hash, hash FROM audit_log ORDER BY seq DESC LIMIT ?").all(limit) as AuditRow[];
+export async function listAudit(limit = 200): Promise<AuditRow[]> {
+  await ready;
+  return (await db.select().from(schema.auditLog).orderBy(desc(schema.auditLog.seq)).limit(limit)).map(toRow);
 }
 
 /**
- * DOAR PENTRU DEMO („Simulează alterarea”): modifică o intrare ocolind triggerele, ca să arate că verificarea prinde manipularea.
- * Salvează valoarea originală ca să o putem restabili.
+ * DOAR PENTRU DEMO („Simulează alterarea”): modifică o intrare dezactivând temporar triggerul, ca să arate că verificarea
+ * prinde manipularea. Salvează valoarea originală ca să o putem restabili.
  */
-export function tamperForDemo(): { seq: number } | null {
-  const row = sqlite.prepare("SELECT seq, purpose FROM audit_log ORDER BY seq DESC LIMIT 1 OFFSET 2").get() as { seq: number; purpose: string } | undefined
-    ?? sqlite.prepare("SELECT seq, purpose FROM audit_log ORDER BY seq ASC LIMIT 1").get() as { seq: number; purpose: string } | undefined;
-  if (!row) return null;
-  sqlite.transaction(() => {
-    sqlite.exec("DROP TRIGGER IF EXISTS audit_log_no_update");
-    sqlite.prepare("UPDATE audit_log SET purpose = ? WHERE seq = ?").run(`${row.purpose} [ALTERAT]`, row.seq);
-    sqlite.prepare("INSERT INTO app_state (key, value) VALUES ('tamper_backup', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(JSON.stringify(row));
-    ensureAuditTriggers();
-  })();
-  return { seq: row.seq };
+export async function tamperForDemo(): Promise<{ seq: number } | null> {
+  await ready;
+  const third = await db.select().from(schema.auditLog).orderBy(desc(schema.auditLog.seq)).limit(1).offset(2);
+  const [first] = third.length ? third : await db.select().from(schema.auditLog).orderBy(asc(schema.auditLog.seq)).limit(1);
+  if (!first) return null;
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`alter table audit_log disable trigger audit_log_no_update`);
+    await tx.update(schema.auditLog).set({ purpose: `${first.purpose} [ALTERAT]` }).where(eq(schema.auditLog.seq, first.seq));
+    await tx.insert(schema.appState).values({ key: "tamper_backup", value: JSON.stringify({ seq: first.seq, purpose: first.purpose }) })
+      .onConflictDoUpdate({ target: schema.appState.key, set: { value: JSON.stringify({ seq: first.seq, purpose: first.purpose }) } });
+    await tx.execute(sql`alter table audit_log enable trigger audit_log_no_update`);
+  });
+  return { seq: first.seq };
 }
 
-export function restoreTamper(): boolean {
-  const b = sqlite.prepare("SELECT value FROM app_state WHERE key = 'tamper_backup'").get() as { value: string } | undefined;
+export async function restoreTamper(): Promise<boolean> {
+  await ready;
+  const [b] = await db.select().from(schema.appState).where(eq(schema.appState.key, "tamper_backup"));
   if (!b) return false;
   const row = JSON.parse(b.value) as { seq: number; purpose: string };
-  sqlite.transaction(() => {
-    sqlite.exec("DROP TRIGGER IF EXISTS audit_log_no_update");
-    sqlite.prepare("UPDATE audit_log SET purpose = ? WHERE seq = ?").run(row.purpose, row.seq);
-    sqlite.prepare("DELETE FROM app_state WHERE key = 'tamper_backup'").run();
-    ensureAuditTriggers();
-  })();
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`alter table audit_log disable trigger audit_log_no_update`);
+    await tx.update(schema.auditLog).set({ purpose: row.purpose }).where(eq(schema.auditLog.seq, row.seq));
+    await tx.delete(schema.appState).where(eq(schema.appState.key, "tamper_backup"));
+    await tx.execute(sql`alter table audit_log enable trigger audit_log_no_update`);
+  });
   return true;
 }

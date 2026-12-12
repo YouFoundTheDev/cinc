@@ -1,16 +1,16 @@
 import { sql } from "drizzle-orm";
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { boolean, index, integer, jsonb, pgTable, text } from "drizzle-orm/pg-core";
 
 /** Toate datele sunt SINTETICE. Datele calendaristice sunt stocate ca ISO în „timpul demo”. */
 
-export const users = sqliteTable("users", {
+export const users = pgTable("users", {
   id: text("id").primaryKey(),
   username: text("username").notNull().unique(),
   displayName: text("display_name").notNull(),
   role: text("role", { enum: ["medic", "asistent"] }).notNull(),
 });
 
-export const patients = sqliteTable("patients", {
+export const patients = pgTable("patients", {
   id: text("id").primaryKey(), // p-001 … (= id Patient în HAPI)
   lastName: text("last_name").notNull(),
   firstName: text("first_name").notNull(),
@@ -20,13 +20,13 @@ export const patients = sqliteTable("patients", {
   phone: text("phone").notNull(),
   city: text("city").notNull(),
   /** lista de medicație din cabinet (JSON: {name, dose, schedule}[]) */
-  medications: text("medications", { mode: "json" }).$type<MedicationEntry[]>().notNull(),
-  conditions: text("conditions", { mode: "json" }).$type<string[]>().notNull(),
+  medications: jsonb("medications").$type<MedicationEntry[]>().notNull(),
+  conditions: jsonb("conditions").$type<string[]>().notNull(),
 });
 
 export type MedicationEntry = { name: string; dose: string; schedule: string };
 
-export const referrals = sqliteTable(
+export const referrals = pgTable(
   "referrals",
   {
     id: text("id").primaryKey(), // r-001 … (= id ServiceRequest: sr-001)
@@ -45,7 +45,7 @@ export const referrals = sqliteTable(
     letterReceivedAt: text("letter_received_at"),
     barrier: text("barrier"), // listă de așteptare | transport | cost | nu a înțeles | alta
     barrierNote: text("barrier_note"),
-    escalated: integer("escalated", { mode: "boolean" }).notNull().default(false),
+    escalated: boolean("escalated").notNull().default(false),
     blockedReason: text("blocked_reason"),
     /** momentul ultimei mutări de stare (ordonare / animație) */
     updatedAt: text("updated_at").notNull(),
@@ -53,10 +53,10 @@ export const referrals = sqliteTable(
   (t) => [index("referrals_patient_idx").on(t.patientId), index("referrals_status_idx").on(t.status)],
 );
 
-export const events = sqliteTable(
+export const events = pgTable(
   "events",
   {
-    id: integer("id").primaryKey({ autoIncrement: true }),
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
     referralId: text("referral_id").references(() => referrals.id),
     patientId: text("patient_id").notNull().references(() => patients.id),
     type: text("type").notNull(), // emisa | alerta | apel_initiat | apel_incheiat | bariera | locuri_cautate | programata | escaladata | mesaj_hl7 | efectuata | scrisoare_primita | validata | expirata | sms | nota
@@ -64,12 +64,12 @@ export const events = sqliteTable(
     actor: text("actor").notNull(), // „Sistem”, „Agent AI”, nume utilizator, „PIAS”…
     title: text("title").notNull(),
     detail: text("detail"),
-    payload: text("payload", { mode: "json" }).$type<Record<string, unknown>>(),
+    payload: jsonb("payload").$type<Record<string, unknown>>(),
   },
   (t) => [index("events_referral_idx").on(t.referralId), index("events_patient_idx").on(t.patientId)],
 );
 
-export const slots = sqliteTable(
+export const slots = pgTable(
   "slots",
   {
     id: text("id").primaryKey(),
@@ -82,7 +82,7 @@ export const slots = sqliteTable(
   (t) => [index("slots_specialty_idx").on(t.specialty, t.startsAt)],
 );
 
-export const calls = sqliteTable("calls", {
+export const calls = pgTable("calls", {
   id: text("id").primaryKey(),
   referralId: text("referral_id").notNull().references(() => referrals.id),
   patientId: text("patient_id").notNull().references(() => patients.id),
@@ -93,32 +93,32 @@ export const calls = sqliteTable("calls", {
   conversationId: text("conversation_id"),
   startedAt: text("started_at").notNull(),
   endedAt: text("ended_at"),
-  transcript: text("transcript", { mode: "json" }).$type<TranscriptLine[]>(),
+  transcript: jsonb("transcript").$type<TranscriptLine[]>(),
   summary: text("summary"),
   outcome: text("outcome"),
 });
 
 export type TranscriptLine = { role: "agent" | "pacient"; text: string; at?: string };
 
-export const hl7Messages = sqliteTable("hl7_messages", {
+export const hl7Messages = pgTable("hl7_messages", {
   id: text("id").primaryKey(),
   referralId: text("referral_id").references(() => referrals.id),
   messageType: text("message_type").notNull(), // ADT^A03 | MDM^T02 | ORU^R01
   raw: text("raw").notNull(),
   receivedAt: text("received_at").notNull(),
-  valid: integer("valid", { mode: "boolean" }).notNull(),
-  errors: text("errors", { mode: "json" }).$type<string[]>(),
-  fhirBundle: text("fhir_bundle", { mode: "json" }).$type<Record<string, unknown>>(),
-  links: text("links", { mode: "json" }).$type<Record<string, unknown>[]>(),
-  summary: text("summary", { mode: "json" }).$type<Record<string, unknown>>(),
+  valid: boolean("valid").notNull(),
+  errors: jsonb("errors").$type<string[]>(),
+  fhirBundle: jsonb("fhir_bundle").$type<Record<string, unknown>>(),
+  links: jsonb("links").$type<Record<string, unknown>[]>(),
+  summary: jsonb("summary").$type<Record<string, unknown>>(),
   status: text("status", { enum: ["in_asteptare", "validat", "respins"] }).notNull(),
   validatedBy: text("validated_by"),
   validatedAt: text("validated_at"),
 });
 
 /** Jurnal de audit append-only, înlănțuit prin hash (faza 5). */
-export const auditLog = sqliteTable("audit_log", {
-  seq: integer("seq").primaryKey({ autoIncrement: true }),
+export const auditLog = pgTable("audit_log", {
+  seq: integer("seq").primaryKey(),
   ts: text("ts").notNull(),
   actor: text("actor").notNull(),
   role: text("role").notNull(),
@@ -130,8 +130,18 @@ export const auditLog = sqliteTable("audit_log", {
   hash: text("hash").notNull(),
 });
 
-export const appState = sqliteTable("app_state", {
+export const appState = pgTable("app_state", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),
-  updatedAt: text("updated_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at").notNull().default(sql`now()::text`),
+});
+
+/** Evenimente live (înlocuiesc bus-ul din memorie): scrise de orice instanță, citite de fluxul SSE al oricărei instanțe. */
+export const liveEvents = pgTable("live_events", {
+  seq: integer("seq").primaryKey().generatedAlwaysAsIdentity(),
+  at: text("at").notNull(),
+  kind: text("kind").notNull(),
+  referralId: text("referral_id"),
+  patientId: text("patient_id"),
+  data: jsonb("data").$type<Record<string, unknown>>(),
 });

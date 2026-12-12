@@ -1,23 +1,24 @@
 import { eq } from "drizzle-orm";
-import { db, schema } from "./db";
+import { db, ready, schema } from "./db";
 
 export const DAY_MS = 86_400_000;
 
-/** Ceasul demo = ora reală + decalajul (în zile) setat din panoul D. */
-export function getClockOffsetDays(): number {
-  const row = db.select().from(schema.appState).where(eq(schema.appState.key, "clock_offset_days")).get();
+/** Ceasul demo = ora reală + decalajul (în zile) setat din panoul D. Stocat în baza de date (comun tuturor instanțelor). */
+export async function getClockOffsetDays(): Promise<number> {
+  await ready;
+  const [row] = await db.select().from(schema.appState).where(eq(schema.appState.key, "clock_offset_days"));
   return row ? Number(row.value) : 0;
 }
 
-export function setClockOffsetDays(days: number) {
-  db.insert(schema.appState)
+export async function setClockOffsetDays(days: number): Promise<void> {
+  await ready;
+  await db.insert(schema.appState)
     .values({ key: "clock_offset_days", value: String(days) })
-    .onConflictDoUpdate({ target: schema.appState.key, set: { value: String(days) } })
-    .run();
+    .onConflictDoUpdate({ target: schema.appState.key, set: { value: String(days) } });
 }
 
-export function nowDemo(): Date {
-  return new Date(Date.now() + getClockOffsetDays() * DAY_MS);
+export async function nowDemo(): Promise<Date> {
+  return new Date(Date.now() + (await getClockOffsetDays()) * DAY_MS);
 }
 
 export function addDays(d: Date | string, days: number): Date {

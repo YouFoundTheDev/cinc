@@ -1,27 +1,39 @@
-import Database from "better-sqlite3";
-import { drizzle } from "drizzle-orm/better-sqlite3";
-import fs from "node:fs";
-import path from "node:path";
+import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
+import { DDL } from "./ddl";
 import * as schema from "./schema";
-import { DB_TMP, persistEnabled, registerSerializer } from "./persist";
 
-// Pe Vercel sistemul de fișiere e doar-citire (în afară de /tmp): baza pre-populată la build (data/seed.db) se copiază în /tmp.
-const onVercel = !!process.env.VERCEL && !process.env.DATABASE_PATH;
-const dbPath = onVercel ? DB_TMP : path.resolve(process.env.DATABASE_PATH ?? "./data/cinc.db");
+/**
+ * Postgres. Cu `DATABASE_URL` (Supabase, prin pooler) → postgres-js; fără → PGlite (Postgres în proces, în `data/pglite`,
+ * sau în memorie cu `PGLITE_DIR=memory://` — folosit de teste). Tot codul vorbește cu `db` (drizzle pg), asincron.
+ */
+export type DB = PgDatabase<PgQueryResultHKT, typeof schema>;
 
-// Păstrăm conexiunea pe globalThis ca să supraviețuiască HMR în dev.
-const g = globalThis as unknown as { __cincSqlite?: Database.Database };
+type Holder = { db: DB; ready: Promise<void> };
+const g = globalThis as unknown as { __cincPg?: Holder };
 
-function open() {
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  if (onVercel && !fs.existsSync(dbPath)) fs.copyFileSync(path.resolve("./data/seed.db"), dbPath);
-  const sqlite = new Database(dbPath);
-  sqlite.pragma("journal_mode = WAL");
-  sqlite.pragma("foreign_keys = ON");
-  return sqlite;
+function create(): Holder {
+  const url = process.env.DATABASE_URL;
+  if (url) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const postgres = require("postgres") as typeof import("postgres").default;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { drizzle } = require("drizzle-orm/postgres-js") as typeof import("drizzle-orm/postgres-js");
+    const client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 10 });
+    return { db: drizzle(client, { schema }) as unknown as DB, ready: Promise.resolve() };
+  }
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { PGlite } = require("@electric-sql/pglite") as typeof import("@electric-sql/pglite");
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { drizzle } = require("drizzle-orm/pglite") as typeof import("drizzle-orm/pglite");
+  const dir = process.env.PGLITE_DIR ?? "./data/pglite";
+  if (!dir.startsWith("memory:")) require("node:fs").mkdirSync("./data", { recursive: true });
+  const client = new PGlite(dir);
+  const ready = client.exec(DDL).then(() => undefined);
+  return { db: drizzle(client, { schema }) as unknown as DB, ready };
 }
 
-export const sqlite = (g.__cincSqlite ??= open());
-if (persistEnabled) registerSerializer(() => sqlite.serialize());
-export const db = drizzle(sqlite, { schema });
+const holder = (g.__cincPg ??= create());
+export const db: DB = holder.db;
+/** Se rezolvă când schema e gata (PGlite). Pe Supabase schema există deja. */
+export const ready: Promise<void> = holder.ready;
 export { schema };
