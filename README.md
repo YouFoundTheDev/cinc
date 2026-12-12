@@ -4,46 +4,180 @@
 
 Hackathon MEDFAM (UMFCD) · Provocarea 27 „Trimiterea în circuit închis” · Echipa **PH_27_CINC**
 
-Prototip care arată medicului de familie și asistentei unde se află fiecare trimitere (emisă → programată → efectuată → scrisoare primită), semnalează automat cazurile urgente sau care expiră, sună pacientul cu un agent vocal AI pentru logistică (fără sfaturi medicale) și închide circuitul când scrisoarea medicală se întoarce, prin HL7 v2 → FHIR R4.
+> Toate datele din acest repository sunt **sintetice**. Nu există date reale de pacienți.
 
-> Toate datele sunt **sintetice**. Nu există date reale de pacienți în acest repository.
+![Panoul CINC](screenshots/faza6-dashboard.png)
 
-Contextul complet, deciziile de stack și scenariul demo: [CLAUDE.md](CLAUDE.md).
+## Problema
+
+De la 1 ianuarie 2027, biletele de trimitere și scrisorile medicale devin electronice în PIAS (platforma CNAS). Din ce s-a publicat, **medicul de familie nu primește nicio notificare**: nu află dacă pacientul a ajuns la specialist și nici dacă scrisoarea s-a întors. Trimiterile urgente și oncologice se pierd, biletele (valabile 30 de zile) expiră cât pacientul stă pe lista de așteptare, iar scrisorile nu ajung înapoi la cabinet.
+
+## Ce face CINC
+
+CINC urmărește fiecare trimitere pe tot circuitul **emisă → programată → efectuată → scrisoare primită** și arată medicului și asistentei unde trebuie să acționeze.
+
+| Capabilitate | Ce înseamnă concret |
+|---|---|
+| **Panou cu priorități** | Fiecare trimitere are o culoare calculată automat, cu iconiță și etichetă (nu doar culoare). |
+| **Agent vocal AI** | Sună pacientul, se prezintă din prima frază ca asistent AI, face doar logistică (nu dă sfaturi medicale), găsește un loc și programează. Simptome noi → predă imediat medicului. |
+| **Conector HL7 v2 → FHIR** | Primește ADT^A03 și MDM^T02/ORU^R01, creează resurse FHIR R4 și generează rezumatul „Ce s-a schimbat”, pe care medicul îl validează. |
+| **Timp real** | La orice schimbare de stare, cardul se mută animat în coloana potrivită (SSE). |
+| **Securitate și audit** | Roluri medic/asistent, jurnal de audit înlănțuit prin hash cu verificare de integritate. |
+
+### Regulile de alertă
+
+- 🔴 **Roșu** — trimitere urgentă sau oncologică, neprogramată după 7 zile (sau predată de agent medicului).
+- 🟡 **Galben** — expiră în ≤ 5 zile fără programare, sau serviciu efectuat fără scrisoare după 10 zile. O trimitere urgentă/oncologică programată, dar încă neefectuată, rămâne galbenă („în urmărire”).
+- 🟢 **Verde** — circuit închis (scrisoarea s-a întors și medicul a validat).
+
+## Ecrane
+
+| Ecran | Rol |
+|---|---|
+| **Panou** | Cele patru coloane ale circuitului, bucla vie cu toate trimiterile, rezumatul priorităților, căutare, banda „Ieșite din circuit fără scrisoare”. |
+| **Trimiteri** | Tabel cu filtre și „Trimitere nouă”. |
+| **Pacienți / Fișă** | Lista pacienților; fișa are timeline-ul complet al fiecărei trimiteri (inclusiv apelurile), medicația, afecțiunile, note și SMS manual. |
+| **Apeluri** | Istoric al apelurilor cu transcript și rezumat. |
+| **Mesaje HL7** | Lista mesajelor primite; ecranul unui mesaj arată HL7 brut în stânga și resursele FHIR în dreapta, cu legăturile evidențiate. |
+| **Raport** | Indicatori calculați live: scrisori întoarse, trimiteri pierdute, zile până la programare și până la scrisoare, pâlnia circuitului, motive de blocare, statistici ale agentului. |
+| **Audit** *(medic)* | Jurnalul de audit și butonul „Verifică integritatea jurnalului”. |
+| **Securitate și conformitate** | Fapte live despre date, roluri, limitele agentului AI, ce lipsește pentru un cabinet real. |
+| **Sistem** | Verificare înainte de prezentare: baza de date, FHIR, tunel, agent, telefon, AI, secrete, audit. |
+| **Inbox** *(clopoțelul)* | Predările agentului (escaladări, întrebări, reapelări) și scrisorile de validat. |
+
+Taste: **D** = panou demo ascuns, **P** = mod prezentare (fonturi mari, contrast maxim).
 
 ## Pornire rapidă
 
+Cerințe: Node 20+, [pnpm](https://pnpm.io), Docker (pe Mac: Colima sau Docker Desktop).
+
 ```bash
-pnpm install && cp .env.example .env
-colima start            # sau Docker Desktop
-docker compose up -d    # HAPI FHIR R4 → http://localhost:8090/fhir
-pnpm setup              # schema SQLite + date sintetice
-pnpm dev                # http://localhost:3000   (tasta D = panou demo, P = mod prezentare)
+pnpm install
+cp .env.example .env        # lipsa cheilor nu blochează: se folosesc variante simulate
+colima start                # sau Docker Desktop
+docker compose up -d        # HAPI FHIR R4 → http://localhost:8090/fhir (pornește în ~60 s)
+pnpm setup                  # schema SQLite + datele sintetice
+pnpm dev                    # http://localhost:3000
 ```
 
-## Agentul vocal (ElevenLabs Agents + Twilio)
+Pentru o prezentare folosește build-ul de producție, mai rapid și mai stabil: `pnpm build && pnpm start`.
 
-Fără chei, „Sună pacientul” rulează un **apel simulat** (același flux, aceleași unelte). Pentru apelul real:
+Autentificare: utilizatorii `medic` și `asistent`. Parolele se setează în `.env` (`DEMO_MEDIC_PASSWORD`, `DEMO_ASISTENT_PASSWORD`); fără ele se folosesc valori de dezvoltare, afișate pe ecranul de login.
 
-1. Pornește un tunel public către `localhost:3000` (ex. `cloudflared tunnel --url http://localhost:3000`) și pune URL-ul în `PUBLIC_BASE_URL`.
-2. Completează în `.env`: `ELEVENLABS_API_KEY`, `TOOLS_SHARED_SECRET` (un șir aleator).
-3. `pnpm elevenlabs:setup` creează cele 4 server tools și agentul (română, fără sfaturi medicale). Pune `ELEVENLABS_AGENT_ID` în `.env`.
-4. În ElevenLabs → Phone numbers: importă numărul Twilio, asignează-l agentului și pune ID-ul în `ELEVENLABS_AGENT_PHONE_NUMBER_ID`. `DEMO_PATIENT_PHONE` = numărul tău de test (format +407…).
-5. În ElevenLabs → Settings → Webhooks: webhook post-apel către `<PUBLIC_BASE_URL>/api/webhooks/elevenlabs`; secretul în `ELEVENLABS_WEBHOOK_SECRET`.
-6. Opțional SMS real: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM` (altfel SMS-ul este simulat în timeline).
+### Comenzi utile
 
-Dacă telefonia pică în demo: tasta **D** → „Browser” (același agent, microfonul laptopului) sau „Simulat”.
+| Comandă | Ce face |
+|---|---|
+| `pnpm demo:reset` | Readuce datele la starea inițială (~1–2 s, SQLite + FHIR); **nu** șterge jurnalul de audit. |
+| `pnpm demo:fresh` | Recreează și baza de date, deci și un jurnal de audit curat. |
+| `pnpm test` | Teste unitare (Vitest). |
+| `pnpm e2e` | Teste end-to-end (Playwright, 1920×1080), inclusiv scenariul demo complet. |
+| `pnpm typecheck` / `pnpm lint` | Verificări de tip și stil. |
+| `pnpm tsx scripts/shot.ts / screenshots/x.png [taste]` | Screenshot 1920×1080 al aplicației. |
 
 ## Scenariul demo
 
-Dna **Elena Ionescu** (64 de ani, test FIT pozitiv) → trimitere urgentă la gastroenterologie → ziua +14, neprogramată, **alertă roșie** → **apel AI**: i s-a dat loc peste 3 luni → agentul găsește loc în 5 zile și o programează (**galben**) → ziua +21 sosește **HL7 v2** (ADT^A03 + MDM^T02) → resurse **FHIR** + rezumat „Ce s-a schimbat” (Claude) → medicul validează → **verde, circuit închis**.
+Dna **Elena Ionescu**, 64 de ani, are un test FIT pozitiv la screening și o trimitere **urgentă** la gastroenterologie.
 
-Taste: **D** panou demo (reset, ceas +1/+7/+14, HL7, fallback browser) · **P** mod prezentare.
-`pnpm demo:reset` readuce totul la starea inițială în ~1–2 s.
+1. **Panoul D → Ceas +14 zile**: trimiterea e neprogramată de 14 zile → alertă **roșie**.
+2. **Sună pacientul**: pacienta spune că i s-a dat loc peste 3 luni; agentul caută un loc în 5 zile și o programează → cardul devine **galben**.
+3. **Ceas +7 zile → Trimite mesajul HL7**: ajung ADT^A03 și MDM^T02; se creează resursele FHIR și rezumatul „Ce s-a schimbat”.
+4. **Revizuiește și validează** (doar medicul) → cardul devine **verde**, circuitul se închide cu animația buclei.
+
+Panoul D conține și un scenariu ghidat în patru pași, butoane pentru modul apelului (telefon / browser / simulat), simulări („simptome noi”, „pacientul nu răspunde”), alterarea și restabilirea jurnalului de audit, și resetarea demo-ului.
+
+| | |
+|---|---|
+| ![Alertă roșie](screenshots/faza2-alerta-rosie.png) | ![Apel în curs](screenshots/faza3-apel-in-curs.png) |
+| ![HL7 și FHIR](screenshots/faza4-hl7-split.png) | ![Circuit închis](screenshots/faza4-circuit-inchis.png) |
+
+## Agentul vocal (ElevenLabs Agents + Twilio)
+
+Fără chei, „Sună pacientul” rulează un **apel simulat**, cu același flux și aceleași unelte. Pentru un apel real:
+
+1. Pornește un tunel public: `pnpm tunnel` (cloudflared; actualizează `PUBLIC_BASE_URL` și agentul). `pnpm tunnel:watch` îl repornește automat dacă pică. URL-ul se schimbă la fiecare pornire.
+2. Completează în `.env`: `ELEVENLABS_API_KEY`, `TOOLS_SHARED_SECRET` (un șir aleator), apoi rulează `pnpm elevenlabs:setup` (creează uneltele și agentul, idempotent) și pune `ELEVENLABS_AGENT_ID`.
+3. În ElevenLabs → Phone numbers: importă numărul Twilio, asignează-l agentului și pune ID-ul în `ELEVENLABS_AGENT_PHONE_NUMBER_ID`. Alternativ, un SIP trunk (`ELEVENLABS_PHONE_PROVIDER=sip_trunk`, `pnpm elevenlabs:import-sip`).
+4. `DEMO_PATIENT_PHONE` = numărul tău de test (format +407…).
+5. Opțional: webhook post-apel către `<PUBLIC_BASE_URL>/api/webhooks/elevenlabs` (secretul în `ELEVENLABS_WEBHOOK_SECRET`). Fără webhook, transcriptul și rezumatul se completează prin polling.
+6. Opțional, SMS real: `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_FROM`. Altfel SMS-ul este simulat în timeline.
+
+**Siguranță:** apelurile și SMS-urile reale pleacă **doar** către `DEMO_PATIENT_PHONE` (și numerele din `CALL_ALLOWLIST`, dacă e setat). Orice alt pacient sintetic este sunat în mod simulat, niciodată pe un telefon real.
+
+Agentul are 7 unelte: `cauta_locuri_disponibile`, `programeaza`, `noteaza_bariera`, `escaladeaza_la_medic`, `detalii_trimitere`, `noteaza_intrebare`, `solicita_reapelare`. Le poți testa fără telefon: `pnpm tsx scripts/agent-chat.ts "replică" …`.
+
+Dacă telefonia pică în demo: panoul D → **Browser** (același agent, cu microfonul laptopului) sau **Simulat**.
+
+## Conectorul HL7 v2 → FHIR
+
+- Endpoint: `POST /api/hl7` (text/plain ER7) → răspuns ACK (`MSA|AA` / `MSA|AE`). Acceptă sesiune sau secretul partajat.
+- **ADT^A03** (externare) → `Encounter` + `Condition`, trimiterea devine „efectuată”.
+- **MDM^T02 / ORU^R01** (scrisoare) → `DocumentReference` + `MedicationStatement`, plus rezumatul „Ce s-a schimbat”.
+- La validarea medicului: fișa se actualizează, `ServiceRequest` și `Task` devin `completed`, trimiterea devine verde.
+- Resursele create înainte de validare poartă eticheta `NEVALIDAT`. Mesajele cu nume sau dată de naștere nepotrivite față de CNP sunt respinse.
+- **Rezumatul** vine de la Claude (`claude-sonnet-5-5`, prin OpenRouter dacă există `OPENROUTER_API_KEY`, altfel `ANTHROPIC_API_KEY`), ca JSON structurat. Fără chei, rezumatul e calculat local și marcat ca atare. **Ce se aplică în fișă vine din calculul determinist (`computeChanges`), nu din textul liber al modelului**, iar ecranul arată dacă rezumatul e consistent cu mesajul. Rezumatul nu conține sfaturi medicale; medicul decide.
 
 ## Securitate și conformitate
 
-Doar date sintetice (CNP marcate „SINTETIC”, cifră de control invalidă intenționat) · roluri medic/asistentă · jurnal de audit append-only înlănțuit prin hash, cu verificare de integritate · secrete doar în `.env` (ignorat de git; `.env.example` cu chei goale).
+- **Doar date sintetice**: ~40 de pacienți cu nume românești; CNP-urile sunt marcate „SINTETIC” și au cifra de control invalidă intenționat.
+- **Roluri**: sesiune în cookie HttpOnly semnat HMAC (12 h). Doar medicul validează rezumatele, vede jurnalul de audit și mută manual starea; asistentul vede scrisoarea, dar butoanele sunt dezactivate și API-ul răspunde 403.
+- **Jurnal de audit append-only**: triggerele din baza de date resping UPDATE și DELETE; fiecare intrare conține hash-ul precedentei (`sha256`), iar „Verifică integritatea jurnalului” recalculează tot lanțul și indică intrarea ruptă. În jurnal intră doar id-uri și categorii de date, **niciodată CNP sau conținut clinic**.
+- **Rute publice protejate separat**: `/api/tools/*` cu antetul `x-cinc-secret`, `/api/webhooks/*` cu HMAC ElevenLabs. Restul API-ului cere sesiune.
+- **Secrete doar în `.env`** (în `.gitignore`); `.env.example` are chei goale.
+- Ce lipsește pentru un cabinet real (autentificare cu MFA, integrare PIAS reală, evaluare GDPR/DPIA, găzduire conformă) este descris pe ecranul **Securitate și conformitate**.
+
+## Arhitectură
+
+```
+Browser ──SSE/HTTP──► Next.js 16 (App Router) ──► SQLite (Drizzle): stare, sloturi, apeluri, audit
+                         │  │
+                         │  └──► HAPI FHIR R4 (Docker): sursa de adevăr clinică
+                         │
+ElevenLabs Agents ◄──────┴──────► /api/tools/*  (server tools, prin tunel public)
+Spital (HL7 v2) ──────────────► POST /api/hl7
+```
+
+- **Next.js 16.5** (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui, Motion. `src/proxy.ts` înlocuiește `middleware.ts`.
+- **SQLite + Drizzle** (`src/lib/db/schema.ts`) = starea aplicației; **HAPI FHIR R4** = sursa de adevăr clinică (ID-uri deterministe: `p-001`, `sr-001`, `t-001`). Dacă HAPI e oprit, aplicația rămâne funcțională.
+- **Timp demo**: toate datele sunt stocate în „timp demo” (ora reală + decalaj în zile, `src/lib/time.ts`), de aceea ceasul se poate muta din panoul D.
+- **Timp real**: bus de evenimente în memorie → `GET /api/stream` (SSE); un singur `EventSource` partajat în client.
+
+Structură:
+
+```
+src/app/            pagini și rute API
+src/components/     panoul, fișa, ecranul HL7, panoul de apel, raport, inbox…
+src/lib/alerts*.ts  regulile și motorul de alerte
+src/lib/voice/      agentul: unelte, ciclul apelului, simulare, ElevenLabs, SMS, prompt
+src/lib/hl7/        parser, HL7→FHIR, rezumat, primire și validare
+src/lib/audit.ts    jurnalul înlănțuit prin hash
+src/lib/seed/       datele sintetice și resetarea demo
+scripts/            demo-reset, elevenlabs-setup, tunnel, shot…
+tests/              unit (Vitest) și e2e (Playwright)
+video/              clipul demo (proiect Remotion separat)
+```
 
 ## Teste
 
-`pnpm test` (Vitest: alerte, apel simulat, webhook, HL7, audit, sesiuni) · `pnpm e2e` (Playwright, 1920×1080, include scenariul demo complet).
+- `pnpm test`: teste unitare pentru alerte, motorul de alerte, seed, agent (inclusiv lista de numere permise), webhook, HL7 și securitate/audit.
+- `pnpm e2e`: Playwright la 1920×1080 pe pagini, apel, ceas, securitate și **scenariul demo complet** de la roșu la verde.
+- Dacă rulezi mai multe procese în paralel pe același repo, folosește baze de date separate (`DATABASE_PATH`) și porturi diferite: testele și `demo:reset` resetează baza.
+
+## Publicare (Vercel)
+
+Repo-ul e pe GitHub (`YouFoundTheDev/cinc`, privat) și legat de Vercel. `vercel-build` (`scripts/vercel-seed.ts`) creează la build o bază pre-populată, copiată în `/tmp` la prima cerere. Este o **variantă de arătat**: starea nu e garantată între instanțe sau după o repornire, nu există HAPI și nici tunel, iar apelurile sunt mereu simulate dacă nu sunt setate cheile ElevenLabs/Twilio. Demo-ul live rulează local.
+
+## Videoclipul demo
+
+`video/` este un proiect [Remotion](https://remotion.dev) separat (cu `npm`), care redă clipuri înregistrate din aplicația reală (apel simulat), cu vocea generată de ElevenLabs. Rezultatul este `video/out/cinc-demo.mp4`, ~80 s, 1920×1080. Detalii în [video/README.md](video/README.md).
+
+## Limite cunoscute
+
+- Prototip de hackathon: nu este conectat la PIAS și nu este un dispozitiv medical.
+- Apelul telefonic real depinde de un tunel public cu URL schimbător (`pnpm tunnel`); verifică ecranul **Sistem** înainte de prezentare.
+- Apelul Claude pentru rezumat a fost verificat prin schemă și flux local; textul generat trebuie oricum validat de medic.
+- SMS-ul real necesită un număr Twilio cu SMS; în demo este simulat.
+
+## Documentație pentru echipă
+
+[CLAUDE.md](CLAUDE.md) conține contextul complet, deciziile de stack, regulile de lucru și runbook-ul de prezentare; [AGENTS.md](AGENTS.md) conține reperele pentru agenții de cod.

@@ -119,7 +119,7 @@ Panou · Trimiteri (filtre + „Trimitere nouă”) · Pacienți · Apeluri (ist
 
 - 1920×1080, 30 fps, ~81 s, în română: `video/out/cinc-demo.mp4`. Proiect Remotion separat (`npm`, nu pnpm); detalii în `video/README.md`.
 - **Vocea: Corina Ioana — „Clear, Friendly and Calm”** (ElevenLabs, id `gbLy9ep70G3JW53cTzFC`, `eleven_multilingual_v2`, viteză 0,97, fără accelerare artificială). `voice.ts` generează până la 4 variante pe scenă și o respinge pe cea cu bâlbâieli (verificare cu Scribe). „Cinc” se scrie „Aplicația Cinc…” în text ca să fie citit corect; subtitrarea arată „CINC”.
-- Structură: fereastra aplicației reale (înclinare 3D ușoară, cameră cu zoom), bara de progres a circuitului în stânga (Ziua 0 → +14 → +21, ring-ul se închide când medicul validează), etichete ancorate pe elemente (`Callout`), `TransitionSeries` cu light leak, efecte sonore (whoosh, clic, ding), montaj Inbox/Raport/Audit, carton final.
+- Structură: fereastra aplicației reale (înclinare 3D ușoară, cameră cu zoom), bara de progres a circuitului în stânga (Ziua 0 → +14 → +21, ring-ul se închide când medicul validează), etichete ancorate pe elemente (`Callout`), `TransitionSeries` cu fade, efecte sonore (whoosh, clic, ding), montaj Inbox/Raport/Audit, carton final.
 - Pipeline: `npm run record` (clipuri din aplicația REALĂ, apel AI simulat — nu sună telefoane; **rulează pe un server separat** `DATABASE_PATH=./data/video.db SIM_SPEED=3 next start -p 3100`, altfel alte procese resetează baza în timpul filmării), `npm run voice`, `npm run music`, `npm run render`. Marcajele (clic, replici, evenimente) se salvează în `video/src/clips.json` și sincronizează etichetele.
 - `video/public/clips`, `video/out` și `video/node_modules` nu se comit (se regenerează).
 
