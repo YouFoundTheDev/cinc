@@ -1,8 +1,9 @@
-import { count } from "drizzle-orm";
+import { count, inArray } from "drizzle-orm";
 import { verifyAuditChain } from "./audit";
 import { db, schema } from "./db";
 import { fhirAvailable, fhirInternal } from "./fhir/client";
 import { getCallMode, effectiveMode } from "./voice/calls";
+import { realContactAllowed } from "./voice/context";
 import { getClient, phoneConfigured } from "./voice/elevenlabs";
 
 export type Check = { id: string; label: string; status: "ok" | "warn" | "fail"; detail: string };
@@ -67,7 +68,10 @@ export async function runHealthChecks(): Promise<Check[]> {
     run("sig", "Siguranță apeluri", async () => {
       const phones = [process.env.DEMO_PATIENT_PHONE, process.env.DEMO_PATIENT_PHONE_2].filter((x): x is string => !!x);
       const ph = phones.map((x) => `${x.slice(0, 5)}…${x.slice(-3)}`).join(" și ");
-      return phones.length ? { status: "ok", detail: `apelurile reale merg doar către ${ph}; ceilalți pacienți: simulat` } : { status: "warn", detail: "DEMO_PATIENT_PHONE lipsește: nicio convorbire reală nu poate porni" };
+      // verificare efectivă, pe pacienții din baza de date: cine sună REAL și cine e simulat
+      const rows = await db.select({ id: schema.patients.id, first: schema.patients.firstName, last: schema.patients.lastName, phone: schema.patients.phone }).from(schema.patients).where(inArray(schema.patients.id, ["p-001", "p-012"]));
+      const who = rows.map((r) => `${r.first} ${r.last}: ${realContactAllowed(r.phone) ? "REAL" : "simulat"}`).join(" · ");
+      return phones.length ? { status: "ok", detail: `apelurile reale merg doar către ${ph} (${who}); ceilalți pacienți: simulat` } : { status: "warn", detail: "DEMO_PATIENT_PHONE lipsește: nicio convorbire reală nu poate porni" };
     }),
     run("secrete", "Secrete și conturi", async () => {
       const missing = ["SESSION_SECRET", "TOOLS_SHARED_SECRET", "DEMO_MEDIC_PASSWORD", "DEMO_ASISTENT_PASSWORD"].filter((k) => !process.env[k]);
