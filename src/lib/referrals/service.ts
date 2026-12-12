@@ -29,10 +29,9 @@ export async function addEvent(input: AddEventInput) {
   return row;
 }
 
-/** Sincronizare best-effort a Task + ServiceRequest în HAPI; nu blochează UI-ul dacă FHIR e oprit. */
+/** Sincronizare best-effort a Task + ServiceRequest în serverul FHIR (HAPI local / server integrat pe Vercel); nu blochează UI-ul dacă FHIR e oprit. */
 export async function syncReferralToFhir(referralId: string): Promise<void> {
   if (process.env.CINC_DISABLE_FHIR) return;
-  if (process.env.VERCEL && !process.env.FHIR_BASE_URL) return; // pe Vercel nu există HAPI local
   const [r] = await db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId));
   if (!r) return;
   try {

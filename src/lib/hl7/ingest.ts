@@ -109,7 +109,7 @@ export async function ingestHl7(raw: string): Promise<IngestResult> {
   await addEvent({
     referralId: referral.id, patientId: patient.id, type: "mesaj_hl7", actor: "Conector HL7",
     title: isLetter ? `Scrisoare medicală primită (${parsed.type}) — de validat` : `Mesaj de externare primit (${parsed.type})`,
-    detail: `${mapped.resources.length} resurse FHIR create (${mapped.resources.map((r) => r.resourceType).filter((v, i, a) => a.indexOf(v) === i).join(", ")}) · HAPI: ${fhirStatus}`,
+    detail: `${mapped.resources.length} resurse FHIR create (${mapped.resources.map((r) => r.resourceType).filter((v, i, a) => a.indexOf(v) === i).join(", ")}) · FHIR: ${fhirStatus}`,
     payload: { messageId: id, type: parsed.type },
   });
 
@@ -203,7 +203,7 @@ export async function validateLetter(id: string, who: { name: string }) {
   await addEvent({
     referralId: referral.id, patientId: patient.id, type: "validata", actor: who.name,
     title: "Rezumatul „Ce s-a schimbat” a fost validat",
-    detail: `Fișa actualizată: ${result.changes.medicatie.length} modificări de medicație${result.changes.diagnostice.some((d) => d.nou) ? ", diagnostic nou" : ""} · HAPI: ${fhirStatus}`,
+    detail: `Fișa actualizată: ${result.changes.medicatie.length} modificări de medicație${result.changes.diagnostice.some((d) => d.nou) ? ", diagnostic nou" : ""} · FHIR: ${fhirStatus}`,
     payload: { messageId: id, source: result.source },
   });
   const sent = referral.issuedAt;

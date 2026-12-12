@@ -1,7 +1,7 @@
 import { count } from "drizzle-orm";
 import { verifyAuditChain } from "./audit";
 import { db, schema } from "./db";
-import { fhirAvailable } from "./fhir/client";
+import { fhirAvailable, fhirInternal } from "./fhir/client";
 import { getCallMode, effectiveMode } from "./voice/calls";
 import { getClient, phoneConfigured } from "./voice/elevenlabs";
 
@@ -22,7 +22,13 @@ export async function runHealthChecks(): Promise<Check[]> {
       const driver = process.env.DATABASE_URL ? "Supabase (Postgres)" : "PGlite local";
       return { status: p >= 40 ? "ok" : "warn", detail: `${driver} · ${p} pacienți sintetici, ${r} trimiteri` };
     }),
-    run("fhir", "HAPI FHIR R4 (Docker)", async () => {
+    run("fhir", "Server FHIR R4", async () => {
+      if (fhirInternal()) {
+        const { storeCounts } = await import("./fhir/store");
+        const c = await storeCounts();
+        const n = Object.values(c).reduce((a, b) => a + b, 0);
+        return { status: (c.Task ?? 0) >= 30 ? "ok" : "warn", detail: `server FHIR integrat (Postgres) · ${n} resurse, ${c.Task ?? 0} Task · /fhir/metadata` };
+      }
       if (!(await fhirAvailable())) return { status: "fail", detail: "HAPI nu răspunde. Pornește: colima start && docker compose up -d" };
       const base = process.env.FHIR_BASE_URL ?? "http://localhost:8090/fhir";
       const j = (await (await fetch(`${base}/Task?_summary=count`, { signal: t() })).json()) as { total?: number };

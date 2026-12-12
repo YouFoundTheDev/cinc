@@ -123,7 +123,7 @@ export async function resetDemo(): Promise<ResetResult> {
   await seedDatabase(new Date());
   await runAlertTick({ silent: true });
   let fhir: ResetResult["fhir"] = "indisponibil";
-  if (!(process.env.VERCEL && !process.env.FHIR_BASE_URL) && (await fhirAvailable())) {
+  if (await fhirAvailable()) {
     try {
       await fhirTransaction(await buildSeedEntries());
       fhir = "ok";

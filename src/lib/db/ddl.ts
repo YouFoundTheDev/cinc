@@ -36,6 +36,8 @@ CREATE TABLE IF NOT EXISTS app_state (key text PRIMARY KEY, value text NOT NULL,
 CREATE TABLE IF NOT EXISTS live_events (
   seq integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY, at text NOT NULL, kind text NOT NULL, referral_id text,
   patient_id text, data jsonb);
+CREATE TABLE IF NOT EXISTS fhir_resources (
+  resource_type text NOT NULL, id text NOT NULL, resource jsonb NOT NULL, updated_at text NOT NULL, PRIMARY KEY (resource_type, id));
 CREATE OR REPLACE FUNCTION audit_log_block() RETURNS trigger LANGUAGE plpgsql AS $f$
 BEGIN
   IF TG_OP = 'UPDATE' THEN RAISE EXCEPTION 'Jurnalul de audit este append-only: modificarea este interzisă'; END IF;

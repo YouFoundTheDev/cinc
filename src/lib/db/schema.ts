@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { boolean, index, integer, jsonb, pgTable, text } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, primaryKey, text } from "drizzle-orm/pg-core";
 
 /** Toate datele sunt SINTETICE. Datele calendaristice sunt stocate ca ISO în „timpul demo”. */
 
@@ -145,3 +145,11 @@ export const liveEvents = pgTable("live_events", {
   patientId: text("patient_id"),
   data: jsonb("data").$type<Record<string, unknown>>(),
 });
+
+/** Server FHIR R4 integrat (subset): resursele FHIR ca JSON, cheie (tip, id). Folosit pe Vercel, unde nu rulează HAPI. */
+export const fhirResources = pgTable("fhir_resources", {
+  resourceType: text("resource_type").notNull(),
+  id: text("id").notNull(),
+  resource: jsonb("resource").$type<Record<string, unknown>>().notNull(),
+  updatedAt: text("updated_at").notNull(),
+}, (t) => [primaryKey({ columns: [t.resourceType, t.id] })]);

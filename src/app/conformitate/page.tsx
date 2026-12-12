@@ -79,7 +79,7 @@ export default async function ConformitatePage() {
         <Card icon={Workflow} title="Standarde și integrare" testid="conf-standarde">
           <ul className="space-y-1.5">
             <Li>HL7 v2.5: ADT^A03 (externare), MDM^T02 și ORU^R01 (scrisoare); răspuns ACK (AA / AE).</Li>
-            <Li>FHIR R4 în HAPI: Patient, ServiceRequest, Task, Encounter, Condition, MedicationStatement, DocumentReference.</Li>
+            <Li>FHIR R4 (HAPI local sau server FHIR integrat pe Postgres): Patient, ServiceRequest, Task, Encounter, Condition, MedicationStatement, DocumentReference.</Li>
             <Li>Server tools și webhook-uri protejate cu secret partajat / semnătură HMAC; secretele stau doar în .env.</Li>
           </ul>
         </Card>

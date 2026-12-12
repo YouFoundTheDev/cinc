@@ -136,7 +136,7 @@ export function Hl7Screen({ initial }: { initial: Hl7Data }) {
         {/* DREAPTA: resursele FHIR */}
         <section aria-label="Resurse FHIR rezultate" className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-border bg-hartie">
           <header className="flex items-center justify-between border-b border-border px-5 py-3 text-sm">
-            <span className="flex items-center gap-2 font-semibold text-ink"><Workflow className="size-4 text-bucla" aria-hidden />FHIR R4 · resurse create în HAPI</span>
+            <span className="flex items-center gap-2 font-semibold text-ink"><Workflow className="size-4 text-bucla" aria-hidden />FHIR R4 · resurse create în serverul FHIR</span>
             <span className="text-muted-foreground">{resources.length} resurse</span>
           </header>
           <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4" data-testid="fhir-resources">

@@ -3,9 +3,9 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
 
 /**
  * Poartă de autentificare pentru tot ce nu e public. Rutele apelate de sisteme externe
- * (server tools ElevenLabs, webhook, conector HL7) au propriile secrete și sunt excluse aici.
+ * (server tools ElevenLabs, webhook, conector HL7, server FHIR /fhir) au propriile secrete și sunt excluse aici.
  */
-const PUBLIC = [/^\/login$/, /^\/api\/auth\//, /^\/api\/tools\//, /^\/api\/webhooks\//, /^\/icon\.svg$/, /^\/logo\.svg$/];
+const PUBLIC = [/^\/login$/, /^\/fhir(\/|$)/, /^\/api\/auth\//, /^\/api\/tools\//, /^\/api\/webhooks\//, /^\/icon\.svg$/, /^\/logo\.svg$/];
 
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
