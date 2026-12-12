@@ -49,14 +49,14 @@ Taste: **D** = panou demo ascuns, **P** = mod prezentare (fonturi mari, contrast
 
 ## Pornire rapidă
 
-Cerințe: Node 20+, [pnpm](https://pnpm.io), Docker (pe Mac: Colima sau Docker Desktop).
+Cerințe: Node 20+, [pnpm](https://pnpm.io). Docker e opțional (doar pentru HAPI FHIR local; fără el se folosește serverul FHIR integrat).
 
 ```bash
 pnpm install
 cp .env.example .env        # lipsa cheilor nu blochează: se folosesc variante simulate
-colima start                # sau Docker Desktop
-docker compose up -d        # HAPI FHIR R4 → http://localhost:8090/fhir (pornește în ~60 s)
-pnpm setup                  # schema SQLite + datele sintetice
+# opțional: HAPI FHIR R4 local → colima start && docker compose up -d   (http://localhost:8090/fhir)
+#            altfel: FHIR_INTERNAL=1 în .env folosește serverul FHIR integrat (Postgres, /fhir)
+pnpm setup                  # datele sintetice (baza Postgres locală, PGlite, se creează singură)
 pnpm dev                    # http://localhost:3000
 ```
 
@@ -68,8 +68,9 @@ Autentificare: utilizatorii `medic` și `asistent`. Parolele se setează în `.e
 
 | Comandă | Ce face |
 |---|---|
-| `pnpm demo:reset` | Readuce datele la starea inițială (~1–2 s, SQLite + FHIR); **nu** șterge jurnalul de audit. |
-| `pnpm demo:fresh` | Recreează și baza de date, deci și un jurnal de audit curat. |
+| `pnpm demo:reset` | Readuce datele la starea inițială (~1–2 s, Postgres + FHIR); **nu** șterge jurnalul de audit. Cu PGlite local nu-l rula cât timp serverul e pornit (folosește butonul Reset din panoul D). |
+| `pnpm demo:fresh` | Recreează și baza de date locală, deci și un jurnal de audit curat. |
+| `pnpm db:setup` | Aplică schema pe baza din `DATABASE_URL` (Supabase). |
 | `pnpm test` | Teste unitare (Vitest). |
 | `pnpm e2e` | Teste end-to-end (Playwright, 1920×1080), inclusiv scenariul demo complet. |
 | `pnpm typecheck` / `pnpm lint` | Verificări de tip și stil. |
@@ -129,18 +130,18 @@ Dacă telefonia pică în demo: panoul D → **Browser** (același agent, cu mic
 ## Arhitectură
 
 ```
-Browser ──SSE/HTTP──► Next.js 16 (App Router) ──► SQLite (Drizzle): stare, sloturi, apeluri, audit
+Browser ──SSE/HTTP──► Next.js 16 (App Router) ──► Postgres (Supabase; PGlite local): stare, sloturi, apeluri, audit, evenimente live
                          │  │
-                         │  └──► HAPI FHIR R4 (Docker): sursa de adevăr clinică
+                         │  └──► FHIR R4: HAPI (Docker, local) sau serverul FHIR integrat pe Postgres (/fhir, pe Vercel)
                          │
 ElevenLabs Agents ◄──────┴──────► /api/tools/*  (server tools, prin tunel public)
 Spital (HL7 v2) ──────────────► POST /api/hl7
 ```
 
 - **Next.js 16.5** (App Router), React 19, TypeScript, Tailwind 4, shadcn/ui, Motion. `src/proxy.ts` înlocuiește `middleware.ts`.
-- **SQLite + Drizzle** (`src/lib/db/schema.ts`) = starea aplicației; **HAPI FHIR R4** = sursa de adevăr clinică (ID-uri deterministe: `p-001`, `sr-001`, `t-001`). Dacă HAPI e oprit, aplicația rămâne funcțională.
+- **Postgres + Drizzle** (`src/lib/db/schema.ts`, DDL în `src/lib/db/ddl.ts`) = starea aplicației: Supabase prin `pg` (pooler în modul tranzacție) când există `DATABASE_URL`, altfel PGlite local. **FHIR R4** = sursa de adevăr clinică (ID-uri deterministe: `p-001`, `sr-001`, `t-001`): HAPI local sau serverul FHIR integrat (`/fhir`: transaction, read, search, metadata; cere sesiune sau `x-cinc-secret`). Dacă FHIR e indisponibil, aplicația rămâne funcțională. Tot codul care atinge baza e asincron.
 - **Timp demo**: toate datele sunt stocate în „timp demo” (ora reală + decalaj în zile, `src/lib/time.ts`), de aceea ceasul se poate muta din panoul D.
-- **Timp real**: bus de evenimente în memorie → `GET /api/stream` (SSE); un singur `EventSource` partajat în client.
+- **Timp real**: evenimentele se scriu în tabela `live_events` și `GET /api/stream` (SSE) o citește, deci funcționează între instanțe serverless; un singur `EventSource` partajat în client.
 
 Structură:
 
@@ -161,11 +162,11 @@ video/              clipul demo (proiect Remotion separat)
 
 - `pnpm test`: teste unitare pentru alerte, motorul de alerte, seed, agent (inclusiv lista de numere permise), webhook, HL7 și securitate/audit.
 - `pnpm e2e`: Playwright la 1920×1080 pe pagini, apel, ceas, securitate și **scenariul demo complet** de la roșu la verde.
-- Dacă rulezi mai multe procese în paralel pe același repo, folosește baze de date separate (`DATABASE_PATH`) și porturi diferite: testele și `demo:reset` resetează baza.
+- Testele unitare rulează pe PGlite în memorie. Testele e2e merg pe orice server cu `E2E_BASE_URL=<url>` (și parolele în `DEMO_MEDIC_PASSWORD` / `DEMO_ASISTENT_PASSWORD`). Dacă rulezi mai multe procese în paralel, folosește porturi și baze diferite: testele și `demo:reset` resetează baza.
 
-## Publicare (Vercel)
+## Publicare (Vercel + Supabase)
 
-Repo-ul e pe GitHub (`YouFoundTheDev/cinc`, privat) și legat de Vercel. `vercel-build` (`scripts/vercel-seed.ts`) creează la build o bază pre-populată, copiată în `/tmp` la prima cerere. Este o **variantă de arătat**: starea nu e garantată între instanțe sau după o repornire, nu există HAPI și nici tunel, iar apelurile sunt mereu simulate dacă nu sunt setate cheile ElevenLabs/Twilio. Demo-ul live rulează local.
+Repo-ul e pe GitHub (`YouFoundTheDev/cinc`, privat) și legat de Vercel (funcții în `fra1`, lângă baza de date). Pe Vercel: Supabase (Postgres) prin `DATABASE_URL` (pooler, portul 6543), serverul FHIR integrat, apeluri reale ElevenLabs + Twilio cu uneltele agentului pe URL-ul Vercel (`PUBLIC_BASE_URL=<url> pnpm elevenlabs:setup`) și SMS cu expeditor alfanumeric (`TWILIO_SMS_FROM`). Variabilele de mediu se setează în Vercel; schema se aplică o dată cu `pnpm db:setup`. Pentru varianta locală cu HAPI și tunel vezi CLAUDE.md.
 
 ## Videoclipul demo
 
