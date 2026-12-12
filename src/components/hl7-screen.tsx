@@ -265,9 +265,10 @@ function SummaryDialog({ open, onClose, summary, message, patientId, canValidate
   };
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[92vh] w-[min(980px,94vw)] max-w-none gap-0 overflow-hidden p-0 sm:max-w-none" data-testid="summary-dialog">
-        <div className="overflow-y-auto px-8 pb-6 pt-7">
-          <DialogTitle className="flex items-center gap-2 font-heading text-[1.7rem] font-bold text-ink"><Sparkles className="size-6 text-bucla" aria-hidden />Ce s-a schimbat</DialogTitle>
+      <DialogContent className="flex! max-h-[94dvh] w-[min(980px,96vw)] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none" data-testid="summary-dialog">
+        {/* corpul derulează; antetul „Ce s-a schimbat” și butoanele rămân mereu vizibile */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-5 min-[1600px]:px-8 min-[1600px]:pb-6 min-[1600px]:pt-7">
+          <DialogTitle className="flex items-center gap-2 font-heading text-[1.4rem] font-bold text-ink min-[1600px]:text-[1.7rem]"><Sparkles className="size-6 text-bucla" aria-hidden />Ce s-a schimbat</DialogTitle>
           <DialogDescription className="mt-1 text-base text-ink/80" data-testid="summary-headline">{s.rezumat_scurt}</DialogDescription>
 
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
@@ -282,19 +283,19 @@ function SummaryDialog({ open, onClose, summary, message, patientId, canValidate
           </div>
           {!summary.consistency.ok && <ul className="mt-2 list-inside list-disc text-sm text-galben">{summary.consistency.problems.map((p) => <li key={p}>{p}</li>)}</ul>}
 
-          <div className="mt-6 grid grid-cols-2 gap-5">
-            <section className="rounded-xl border border-border p-5">
+          <div className="mt-4 grid grid-cols-2 gap-4 min-[1600px]:mt-6 min-[1600px]:gap-5">
+            <section className="rounded-xl border border-border p-4 min-[1600px]:p-5">
               <h3 className="mb-3 flex items-center gap-2 font-semibold text-ink"><Stethoscope className="size-5 text-bucla" aria-hidden />Diagnostic</h3>
               {s.diagnostic_nou.exista ? (
                 <div data-testid="summary-dx">
                   <span className="mb-1 inline-block rounded bg-rosu-soft px-2 py-0.5 text-xs font-bold text-rosu">NOU</span>
-                  <p className="text-lg font-semibold text-ink">{s.diagnostic_nou.denumire}</p>
+                  <p className="text-base font-semibold text-ink min-[1600px]:text-lg">{s.diagnostic_nou.denumire}</p>
                   <p className="font-mono text-sm text-muted-foreground">ICD-10 {s.diagnostic_nou.cod_icd10}</p>
                   {s.diagnostic_nou.observatii && <p className="mt-1 text-sm text-ink/75">{s.diagnostic_nou.observatii}</p>}
                 </div>
               ) : <p className="text-muted-foreground">Niciun diagnostic nou.</p>}
             </section>
-            <section className="rounded-xl border border-border p-5">
+            <section className="rounded-xl border border-border p-4 min-[1600px]:p-5">
               <h3 className="mb-3 flex items-center gap-2 font-semibold text-ink"><Pill className="size-5 text-bucla" aria-hidden />Medicație</h3>
               <ul className="space-y-2.5" data-testid="summary-meds">
                 {s.medicatie.map((m) => {
@@ -312,7 +313,7 @@ function SummaryDialog({ open, onClose, summary, message, patientId, canValidate
           </div>
 
           {(s.recomandari_din_scrisoare.length > 0 || s.de_verificat.length > 0) && (
-            <div className="mt-5 grid grid-cols-2 gap-5 text-[0.95rem]">
+            <div className="mt-4 grid grid-cols-2 gap-4 text-[0.9rem] min-[1600px]:mt-5 min-[1600px]:gap-5 min-[1600px]:text-[0.95rem]">
               <section><h3 className="mb-1.5 font-semibold text-ink">Din scrisoare</h3><ul className="list-inside list-disc text-ink/80">{s.recomandari_din_scrisoare.map((r) => <li key={r}>{r}</li>)}</ul></section>
               {s.de_verificat.length > 0 && <section><h3 className="mb-1.5 font-semibold text-galben">De verificat</h3><ul className="list-inside list-disc text-ink/80">{s.de_verificat.map((r) => <li key={r}>{r}</li>)}</ul></section>}
             </div>
@@ -321,7 +322,7 @@ function SummaryDialog({ open, onClose, summary, message, patientId, canValidate
           {!canValidate && <p className="mt-3 rounded-lg bg-galben-soft px-3 py-2 text-sm font-medium text-galben" data-testid="summary-readonly">Doar medicul poate valida rezumatul și închide circuitul. Puteți doar consulta conținutul.</p>}
           {error && <p className="mt-3 text-sm font-medium text-rosu" role="alert">{error}</p>}
         </div>
-        <div className="flex items-center justify-between gap-3 border-t border-border bg-secondary/50 px-8 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border bg-secondary/50 px-5 py-3 min-[1600px]:px-8 min-[1600px]:py-4">
           <button type="button" onClick={() => act("reject")} disabled={!!busy || !canValidate} className="rounded-lg px-4 py-2.5 font-medium text-ink/70 hover:bg-secondary" data-testid="summary-reject">Respinge</button>
           <div className="flex gap-3">
             <button type="button" onClick={onClose} className="rounded-lg border border-border bg-hartie px-4 py-2.5 font-medium text-ink hover:bg-secondary">Mai târziu</button>
