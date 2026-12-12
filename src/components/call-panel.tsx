@@ -200,7 +200,10 @@ function CallPanel({ callId, onClose }: { callId: string; onClose: () => void })
           {status === "fara_raspuns" && !smsSent && (
             <button type="button" onClick={async () => { setSmsSent(true); await fetch(`/api/calls/${callId}/sms`, { method: "POST" }); }} className="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20"><MessageSquare className="size-4" aria-hidden />Trimite SMS</button>
           )}
-          {active ? (
+          {active && call?.mode === "telefon" ? (
+            // apelul telefonic real nu se poate „închide” din aplicație (ar marca „nu a răspuns” în timp ce convorbirea continuă) — doar ascundem panoul
+            <button type="button" onClick={onClose} data-testid="call-hide" className="rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20">Ascunde panoul (apelul continuă)</button>
+          ) : active ? (
             <button type="button" onClick={hangUp} data-testid="call-hangup" className="inline-flex items-center gap-2 rounded-lg bg-rosu px-3.5 py-2 text-sm font-semibold hover:bg-rosu/90">{status === "initiat" && call?.mode === "telefon" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <PhoneOff className="size-4" aria-hidden />}Închide apelul</button>
           ) : (
             <button type="button" onClick={onClose} className="rounded-lg bg-white/10 px-3.5 py-2 text-sm font-medium hover:bg-white/20">Închide panoul</button>
