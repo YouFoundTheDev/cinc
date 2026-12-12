@@ -109,10 +109,15 @@ Panou · Trimiteri (filtre + „Trimitere nouă”) · Pacienți · Apeluri (ist
 - Agentul are 7 unelte: `cauta_locuri_disponibile`, `programeaza`, `noteaza_bariera`, `escaladeaza_la_medic`, `detalii_trimitere`, `noteaza_intrebare`, `solicita_reapelare`. Test în mod text, fără telefon: `pnpm tsx scripts/agent-chat.ts "replică" …`.
 - Tunel: `pnpm tunnel` (pornește + actualizează agentul), `pnpm tunnel:watch` (îl repornește automat dacă pică). Verificare completă: ecranul **Sistem**.
 
-## Vercel și GitHub
+## Vercel, Supabase și GitHub (demo pe Vercel)
 
-- Cod: repo **privat** `github.com/YouFoundTheDev/cinc` (istoricul a fost curățat de numărul real de telefon). Vercel: proiectul `cinc` în scope-ul personal, legat de repo (push pe `main` → deploy). Adresă: `https://cinc-neon.vercel.app` (login ca local, parole de dezvoltare).
-- **Doar variantă de arătat, nu pentru prezentare:** `vercel-build` (`scripts/vercel-seed.ts`) creează `data/seed.db` la build; la prima cerere se copiază în `/tmp/cinc.db` (starea se pierde la rece / diferă între instanțe). Fără HAPI, fără tunel, fără chei ElevenLabs/Twilio/OpenRouter pe Vercel (apelul e mereu simulat, nu poate suna pe nimeni). Doar `SESSION_SECRET` e setat. Demo-ul live rămâne local (`pnpm build && pnpm start`).
+- Cod: repo **privat** `github.com/YouFoundTheDev/cinc` (branch `main` = versiunea Postgres). Vercel: proiect `cinc`, scope personal, regiune funcții **`fra1`** (lângă baza de date; în SUA era de 20× mai lent). Adresă: **https://cinc-neon.vercel.app**. Parolele de pe Vercel sunt în variabilele de mediu (`DEMO_MEDIC_PASSWORD` / `DEMO_ASISTENT_PASSWORD`), nu cele de dezvoltare.
+- **Baza de date = Postgres.** Pe Vercel: Supabase (proiect `cinc`, org `cinc-hackathon`, eu-central-1), `DATABASE_URL` = pooler în **modul tranzacție (6543)**, driver **`pg`** (postgres-js se bloca prin pooler). Local/teste fără `DATABASE_URL`: **PGlite** (Postgres în proces, `data/pglite`; teste în memorie). **PGlite e single-process:** nu rula `pnpm demo:reset` cât timp serverul local e pornit (folosește butonul Reset din panoul D sau `/api/demo/reset`); pentru scripturi + server în paralel setează `DATABASE_URL` la Supabase.
+- Schema: `src/lib/db/ddl.ts` (aplicată automat pe PGlite; pe Supabase `pnpm db:setup`, cu `DATABASE_URL`). RLS activ pe toate tabelele (fără politici: accesibile doar prin conexiunea serverului). Jurnalul de audit e append-only prin trigger-e Postgres; lanțul de hash e serializat cu `pg_advisory_xact_lock`.
+- **Tot codul care atinge baza e asincron** (`await`). ESLint are `no-floating-promises` activ: rulează `pnpm exec eslint src scripts tests` după orice modificare.
+- **Stare comună între instanțe Vercel:** evenimentele live merg prin tabela `live_events` (SSE-ul o citește la ~0,8 s); ceasul demo, modul de apel etc. sunt în `app_state`. Apelul simulat și polling-ul ElevenLabs rulează în `waitUntil` (`src/lib/voice/background.ts`), cu verificare din DB înaintea fiecărui pas.
+- Fără HAPI pe Vercel (FHIR „indisponibil”, aplicația funcționează; ecranul HL7 arată resursele din bundle-ul salvat). Uneltele agentului ElevenLabs pointează spre Vercel (`PUBLIC_BASE_URL=https://cinc-neon.vercel.app pnpm elevenlabs:setup`); pentru varianta locală cu tunel rulează `pnpm tunnel` (repointează agentul).
+- **Plan B local SQLite:** tag-ul git `local-sqlite-stable` (codul vechi, verificat). Testele e2e merg pe orice server cu `E2E_BASE_URL=<url> DEMO_MEDIC_PASSWORD=… pnpm e2e`.
 - Layout responsive: sub 1600 px lățime (laptop 13") header/hero/carduri sunt compacte, banda „Ieșite din circuit” se închide singură sub 900 px înălțime; la ≥1600 px designul 1920×1080 rămâne neschimbat.
 
 ## Videoclip demo (Remotion, `video/`)
