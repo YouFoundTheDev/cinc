@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { sqlite } from "./db";
+import { markDirty } from "./db/persist";
 
 /**
  * Jurnal de audit append-only, înlănțuit prin hash: fiecare intrare conține hash-ul celei precedente.
@@ -46,7 +47,7 @@ const append = (input: AuditInput) => sqlite.transaction(() => {
 
 /** Adaugă o intrare. Nu aruncă: o eroare de audit nu trebuie să blocheze fluxul clinic, dar se raportează în log. */
 export function audit(input: AuditInput): AuditRow | null {
-  try { return append(input); } catch (e) { console.error("[audit] scriere eșuată:", (e as Error).message); return null; }
+  try { const r = append(input); markDirty(); return r; } catch (e) { console.error("[audit] scriere eșuată:", (e as Error).message); return null; }
 }
 
 export type Verification = { ok: boolean; count: number; lastHash: string | null; brokenAt?: number; reason?: string };

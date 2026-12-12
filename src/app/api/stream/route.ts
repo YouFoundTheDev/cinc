@@ -2,6 +2,7 @@ import { subscribe } from "@/lib/events/bus";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 300; // Vercel: fluxul se reînchide, EventSource se reconectează singur
 
 export async function GET(req: Request) {
   const enc = new TextEncoder();

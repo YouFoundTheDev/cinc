@@ -54,3 +54,4 @@ next-env.d.ts
 /video/out/
 /video/public/clips/
 /video/.cache/
+supabase/

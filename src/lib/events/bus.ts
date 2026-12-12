@@ -11,7 +11,10 @@ type Listener = (e: LiveEvent) => void;
 const g = globalThis as unknown as { __cincBus?: Set<Listener> };
 const listeners = (g.__cincBus ??= new Set<Listener>());
 
+import { markDirty } from "../db/persist";
+
 export function publish(e: Omit<LiveEvent, "at">) {
+  markDirty();
   const full: LiveEvent = { ...e, at: new Date().toISOString() };
   for (const l of [...listeners]) {
     try { l(full); } catch { /* un client căzut nu oprește ceilalți */ }
