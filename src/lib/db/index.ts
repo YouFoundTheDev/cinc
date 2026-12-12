@@ -3,7 +3,7 @@ import { DDL } from "./ddl";
 import * as schema from "./schema";
 
 /**
- * Postgres. Cu `DATABASE_URL` (Supabase, prin pooler) → postgres-js; fără → PGlite (Postgres în proces, în `data/pglite`,
+ * Postgres. Cu `DATABASE_URL` (Supabase, prin pooler în modul SESIUNE, portul 5432 — modul tranzacție/6543 blochează interogările paralele ale postgres-js) → postgres-js; fără → PGlite (Postgres în proces, în `data/pglite`,
  * sau în memorie cu `PGLITE_DIR=memory://` — folosit de teste). Tot codul vorbește cu `db` (drizzle pg), asincron.
  */
 export type DB = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -19,7 +19,7 @@ function create(): Holder {
     const postgres = (pgMod.default ?? pgMod) as typeof import("postgres").default;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { drizzle } = require("drizzle-orm/postgres-js") as typeof import("drizzle-orm/postgres-js");
-    const client = postgres(url, { prepare: false, max: 3, idle_timeout: 20, connect_timeout: 10 });
+    const client = postgres(url, { prepare: false, max: Number(process.env.DB_POOL_MAX ?? 3), idle_timeout: 20, connect_timeout: 10 });
     return { db: drizzle(client, { schema }) as unknown as DB, ready: Promise.resolve() };
   }
   // eslint-disable-next-line @typescript-eslint/no-require-imports
