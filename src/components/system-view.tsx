@@ -16,7 +16,7 @@ export function SystemView({ now, clockOffsetDays }: { now: string; clockOffsetD
     try { setData(await (await fetch("/api/sistem", { cache: "no-store" })).json()); } finally { setBusy(false); }
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- încărcăm verificările la deschiderea ecranului
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { void load(); }, [load]);
   const fails = data?.checks.filter((c) => c.status === "fail").length ?? 0;
   const warns = data?.checks.filter((c) => c.status === "warn").length ?? 0;
   return (

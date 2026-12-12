@@ -16,15 +16,20 @@ export type InboxItem = {
 const KINDS = ["escaladata", "intrebare", "reapelare"] as const;
 
 /** Ce are nevoie de atenția medicului: predările agentului AI și scrisorile de validat. Derivat din evenimente, fără schemă nouă. */
-export function getInbox(): InboxItem[] {
-  const resolvedIds = new Set(
-    db.select().from(schema.events).where(eq(schema.events.type, "rezolvat")).all().map((e) => String((e.payload as { resolves?: number } | null)?.resolves ?? "")),
-  );
-  const patients = new Map(db.select().from(schema.patients).all().map((p) => [p.id, p]));
-  const refs = new Map(db.select().from(schema.referrals).all().map((r) => [r.id, r]));
+export async function getInbox(): Promise<InboxItem[]> {
+  const [resolvedRows, patientRows, refRows, openEvents, pendingLetters] = await Promise.all([
+    db.select().from(schema.events).where(eq(schema.events.type, "rezolvat")),
+    db.select().from(schema.patients),
+    db.select().from(schema.referrals),
+    db.select().from(schema.events).where(inArray(schema.events.type, [...KINDS])).orderBy(desc(schema.events.at), desc(schema.events.id)),
+    db.select().from(schema.hl7Messages).where(and(eq(schema.hl7Messages.status, "in_asteptare"), eq(schema.hl7Messages.valid, true))),
+  ]);
+  const resolvedIds = new Set(resolvedRows.map((e) => String((e.payload as { resolves?: number } | null)?.resolves ?? "")));
+  const patients = new Map(patientRows.map((p) => [p.id, p]));
+  const refs = new Map(refRows.map((r) => [r.id, r]));
   const items: InboxItem[] = [];
 
-  for (const e of db.select().from(schema.events).where(inArray(schema.events.type, [...KINDS])).orderBy(desc(schema.events.at), desc(schema.events.id)).all()) {
+  for (const e of openEvents) {
     if (resolvedIds.has(String(e.id))) continue;
     const p = patients.get(e.patientId); const r = e.referralId ? refs.get(e.referralId) : null;
     if (!p) continue;
@@ -35,7 +40,7 @@ export function getInbox(): InboxItem[] {
       title: e.title, detail: e.detail, link: `/pacient/${p.id}`,
     });
   }
-  for (const m of db.select().from(schema.hl7Messages).where(and(eq(schema.hl7Messages.status, "in_asteptare"), eq(schema.hl7Messages.valid, true))).all()) {
+  for (const m of pendingLetters) {
     const r = m.referralId ? refs.get(m.referralId) : null; const p = r ? patients.get(r.patientId) : null;
     if (!p || !r) continue;
     items.push({
@@ -48,17 +53,17 @@ export function getInbox(): InboxItem[] {
 }
 
 /** Marchează o predare ca rezolvată (ex. „Am sunat pacienta”). O escaladare rezolvată scoate trimiterea din alerta roșie. */
-export function resolveInboxItem(eventId: number, who: { name: string; role: string }, note?: string) {
-  const ev = db.select().from(schema.events).where(eq(schema.events.id, eventId)).get();
+export async function resolveInboxItem(eventId: number, who: { name: string; role: string }, note?: string) {
+  const [ev] = await db.select().from(schema.events).where(eq(schema.events.id, eventId));
   if (!ev || !(KINDS as readonly string[]).includes(ev.type)) throw new Error("Element inexistent");
-  addEvent({
+  await addEvent({
     referralId: ev.referralId, patientId: ev.patientId, type: "rezolvat", actor: who.name,
     title: `Rezolvat: ${ev.title}`, detail: note?.trim() || "Marcat ca rezolvat de cabinet", payload: { resolves: eventId },
   });
   if (ev.type === "escaladata" && ev.referralId) {
-    db.update(schema.referrals).set({ escalated: false }).where(eq(schema.referrals.id, ev.referralId)).run();
-    publish({ kind: "referral.changed", referralId: ev.referralId, patientId: ev.patientId, data: { resolved: true } });
+    await db.update(schema.referrals).set({ escalated: false }).where(eq(schema.referrals.id, ev.referralId));
+    await publish({ kind: "referral.changed", referralId: ev.referralId, patientId: ev.patientId, data: { resolved: true } });
   }
-  publish({ kind: "inbox.changed", patientId: ev.patientId });
-  audit({ actor: who.name, role: who.role, action: "inbox.rezolvat", subject: ev.patientId, purpose: "Predare de la agentul AI marcată ca rezolvată", data: `Eveniment ${ev.id} (${ev.type})` });
+  await publish({ kind: "inbox.changed", patientId: ev.patientId });
+  await audit({ actor: who.name, role: who.role, action: "inbox.rezolvat", subject: ev.patientId, purpose: "Predare de la agentul AI marcată ca rezolvată", data: `Eveniment ${ev.id} (${ev.type})` });
 }

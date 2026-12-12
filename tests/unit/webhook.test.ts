@@ -1,7 +1,6 @@
 import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 
-process.env.DATABASE_PATH = "./data/test-webhook.db";
 process.env.ELEVENLABS_WEBHOOK_SECRET = "wsec_test";
 const SECRET = "wsec_test";
 
@@ -13,12 +12,10 @@ function signed(body: object) {
 }
 
 beforeEach(async () => {
-  const { sqlite, db, schema } = await import("@/lib/db");
-  const { migrateForTests } = await import("./helpers");
-  migrateForTests(sqlite);
+  const { db, schema } = await import("@/lib/db");
   const { seedDatabase } = await import("@/lib/seed");
-  seedDatabase(new Date());
-  db.insert(schema.calls).values({ id: "c-test", referralId: "r-001", patientId: "p-001", mode: "telefon", status: "in_curs", conversationId: "conv_123", startedAt: new Date().toISOString() }).run();
+  (await seedDatabase(new Date()));
+  await db.insert(schema.calls).values({ id: "c-test", referralId: "r-001", patientId: "p-001", mode: "telefon", status: "in_curs", conversationId: "conv_123", startedAt: new Date().toISOString() });
 });
 
 const payload = {
@@ -40,12 +37,12 @@ describe("webhook post-apel ElevenLabs", () => {
     const res = await POST(signed(payload));
     expect(res.status).toBe(200);
     const { getCall } = await import("@/lib/voice/calls");
-    const c = getCall("c-test")!;
+    const c = (await getCall("c-test"))!;
     expect(c.status).toBe("incheiat");
     expect(c.summary).toContain("programare");
     expect(c.transcript!.map((l) => l.role)).toEqual(["agent", "pacient"]);
     const { getPatientFile } = await import("@/lib/referrals/queries");
-    expect(getPatientFile("p-001")!.referrals[0].events.some((e) => e.type === "apel_incheiat")).toBe(true);
+    expect((await getPatientFile("p-001"))!.referrals[0].events.some((e) => e.type === "apel_incheiat")).toBe(true);
   });
 
   it("semnătură invalidă → 401, nimic nu se modifică", async () => {
@@ -53,7 +50,7 @@ describe("webhook post-apel ElevenLabs", () => {
     const bad = new Request("http://x", { method: "POST", body: JSON.stringify(payload), headers: { "elevenlabs-signature": "t=1,v0=abc" } });
     expect((await POST(bad)).status).toBe(401);
     const { getCall } = await import("@/lib/voice/calls");
-    expect(getCall("c-test")!.status).toBe("in_curs");
+    expect((await getCall("c-test"))!.status).toBe("in_curs");
   });
 
   it("fără apel răspuns (call_initiation_failure) → „nu a răspuns” + SMS (simulat)", async () => {
@@ -61,8 +58,8 @@ describe("webhook post-apel ElevenLabs", () => {
     const res = await POST(signed({ type: "call_initiation_failure", event_timestamp: 1, data: { conversation_id: "conv_123" } }));
     expect(res.status).toBe(200);
     const { getCall } = await import("@/lib/voice/calls");
-    expect(getCall("c-test")!.status).toBe("fara_raspuns");
+    expect((await getCall("c-test"))!.status).toBe("fara_raspuns");
     const { getPatientFile } = await import("@/lib/referrals/queries");
-    expect(getPatientFile("p-001")!.referrals[0].events.some((e) => e.type === "sms")).toBe(true);
+    expect((await getPatientFile("p-001"))!.referrals[0].events.some((e) => e.type === "sms")).toBe(true);
   });
 });

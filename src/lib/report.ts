@@ -18,10 +18,12 @@ export type Report = {
 const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
 
 /** Indicatori de impact, calculați din datele reale ale aplicației. */
-export function buildReport(): Report {
-  const refs = db.select().from(schema.referrals).all();
-  const events = db.select().from(schema.events).all();
-  const calls = db.select().from(schema.calls).all();
+export async function buildReport(): Promise<Report> {
+  const [refs, events, calls] = await Promise.all([
+    db.select().from(schema.referrals),
+    db.select().from(schema.events),
+    db.select().from(schema.calls),
+  ]);
   const byStatus: Record<string, number> = {};
   for (const r of refs) byStatus[r.status] = (byStatus[r.status] ?? 0) + 1;
 

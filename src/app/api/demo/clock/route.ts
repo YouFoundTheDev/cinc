@@ -7,6 +7,7 @@ import { publish } from "@/lib/events/bus";
 import { getClockOffsetDays, setClockOffsetDays } from "@/lib/time";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const body = z.union([z.object({ addDays: z.number().int().min(1).max(120) }), z.object({ setDays: z.number().int().min(0).max(365) })]);
 
@@ -14,11 +15,11 @@ const body = z.union([z.object({ addDays: z.number().int().min(1).max(120) }), z
 export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Cerere invalidă" }, { status: 400 });
-  const next = "addDays" in parsed.data ? getClockOffsetDays() + parsed.data.addDays : parsed.data.setDays;
-  setClockOffsetDays(next);
-  publish({ kind: "clock.changed", data: { offsetDays: next } });
-  const result = runAlertTick();
+  const next = "addDays" in parsed.data ? (await getClockOffsetDays()) + parsed.data.addDays : parsed.data.setDays;
+  await setClockOffsetDays(next);
+  await publish({ kind: "clock.changed", data: { offsetDays: next } });
+  const result = await runAlertTick();
   const s = await getSession();
-  audit({ actor: s?.n ?? "necunoscut", role: s?.r ?? "necunoscut", action: "demo.ceas", purpose: "Mutare ceas demo", data: `Ziua +${next}` });
+  await audit({ actor: s?.n ?? "necunoscut", role: s?.r ?? "necunoscut", action: "demo.ceas", purpose: "Mutare ceas demo", data: `Ziua +${next}` });
   return NextResponse.json({ offsetDays: next, ...result });
 }

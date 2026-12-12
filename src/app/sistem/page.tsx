@@ -3,7 +3,7 @@ import { getBoard } from "@/lib/referrals/queries";
 
 export const dynamic = "force-dynamic";
 
-export default function SistemPage() {
-  const b = getBoard();
+export default async function SistemPage() {
+  const b = await getBoard();
   return <SystemView now={b.now} clockOffsetDays={b.clockOffsetDays} />;
 }

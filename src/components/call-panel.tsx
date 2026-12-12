@@ -83,7 +83,7 @@ function CallPanel({ callId, onClose }: { callId: string; onClose: () => void })
   useEffect(() => {
     if (!call || call.mode !== "browser" || call.status !== "initiat" || browserStarted.current) return;
     browserStarted.current = true;
-    (async () => {
+    void (async () => {
       try {
         const s = await fetch(`/api/calls/${callId}/session`).then((r) => r.json());
         if (!s.signedUrl) throw new Error(s.error ?? "Sesiune indisponibilă");

@@ -4,6 +4,7 @@ import { requireSession } from "@/lib/auth/server";
 import { changeReferralStatus } from "@/lib/referrals/service";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const body = z.object({
   to: z.enum(["emisa", "programata", "efectuata", "scrisoare_primita", "expirata", "blocata"]),
@@ -20,7 +21,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: parsed.error.flatten() }, { status: 400 });
   try {
-    const r = changeReferralStatus(id, {
+    const r = await changeReferralStatus(id, {
       to: parsed.data.to,
       actor: parsed.data.actor ?? g.session.n,
       title: parsed.data.title ?? `Stare schimbată: ${parsed.data.to}`,

@@ -2,7 +2,8 @@ import { asc, desc, eq } from "drizzle-orm";
 import { db, schema } from "../db";
 import { computeAlert, LEVEL_RANK, type Alert } from "../alerts";
 import { ageOn } from "../format";
-import { diffDays, getClockOffsetDays, nowDemo } from "../time";
+import { diffDays, DAY_MS } from "../time";
+import { getClockOffsetDays } from "../time";
 
 export type BoardItem = {
   id: string;
@@ -37,15 +38,18 @@ export type BoardData = {
   counts: { rosu: number; galben: number; verde: number; total: number };
 };
 
-export function getBoard(): BoardData {
-  const now = nowDemo();
-  const rows = db
-    .select({ r: schema.referrals, p: schema.patients })
-    .from(schema.referrals)
-    .innerJoin(schema.patients, eq(schema.referrals.patientId, schema.patients.id))
-    .all();
-
-  const pending = db.select().from(schema.hl7Messages).where(eq(schema.hl7Messages.status, "in_asteptare")).all().filter((m) => m.valid && m.referralId);
+export async function getBoard(): Promise<BoardData> {
+  // o singură citire a ceasului; restul interogărilor rulează în paralel (latență Postgres la distanță)
+  const [clockOffsetDays, rows, pendingAll] = await Promise.all([
+    getClockOffsetDays(),
+    db
+      .select({ r: schema.referrals, p: schema.patients })
+      .from(schema.referrals)
+      .innerJoin(schema.patients, eq(schema.referrals.patientId, schema.patients.id)),
+    db.select().from(schema.hl7Messages).where(eq(schema.hl7Messages.status, "in_asteptare")),
+  ]);
+  const now = new Date(Date.now() + clockOffsetDays * DAY_MS);
+  const pending = pendingAll.filter((m) => m.valid && m.referralId);
   const pendingByRef = new Map(pending.map((m) => [m.referralId!, m.id]));
   const items: BoardItem[] = rows.map(({ r, p }) => ({
     id: r.id,
@@ -83,7 +87,7 @@ export function getBoard(): BoardData {
   const count = (l: string) => items.filter((i) => i.alert.level === l).length;
   return {
     now: now.toISOString(),
-    clockOffsetDays: getClockOffsetDays(),
+    clockOffsetDays,
     items,
     pendingLetters: pending.map((m) => { const it = items.find((i) => i.id === m.referralId)!; return { id: m.id, referralId: m.referralId!, patientName: it.patientName, specialty: it.specialty, receivedAt: m.receivedAt, type: m.messageType }; }),
     counts: { rosu: count("rosu"), galben: count("galben"), verde: count("verde"), total: items.length },
@@ -97,13 +101,15 @@ export type PatientFileData = {
   referrals: (BoardItem & { events: (typeof schema.events.$inferSelect)[]; calls: (typeof schema.calls.$inferSelect)[] })[];
 };
 
-export function getPatientFile(patientId: string): PatientFileData | null {
-  const patient = db.select().from(schema.patients).where(eq(schema.patients.id, patientId)).get();
+export async function getPatientFile(patientId: string): Promise<PatientFileData | null> {
+  const [[patient], board, events, calls] = await Promise.all([
+    db.select().from(schema.patients).where(eq(schema.patients.id, patientId)),
+    getBoard(),
+    db.select().from(schema.events).where(eq(schema.events.patientId, patientId)).orderBy(asc(schema.events.at), asc(schema.events.id)),
+    db.select().from(schema.calls).where(eq(schema.calls.patientId, patientId)).orderBy(desc(schema.calls.startedAt)),
+  ]);
   if (!patient) return null;
-  const board = getBoard();
   const refs = board.items.filter((i) => i.patientId === patientId);
-  const events = db.select().from(schema.events).where(eq(schema.events.patientId, patientId)).orderBy(asc(schema.events.at), asc(schema.events.id)).all();
-  const calls = db.select().from(schema.calls).where(eq(schema.calls.patientId, patientId)).orderBy(desc(schema.calls.startedAt)).all();
   return {
     now: board.now,
     clockOffsetDays: board.clockOffsetDays,

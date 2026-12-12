@@ -3,6 +3,6 @@ import { buildReport } from "@/lib/report";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
-  return NextResponse.json(buildReport(), { headers: { "Cache-Control": "no-store" } });
+export async function GET() {
+  return NextResponse.json(await buildReport(), { headers: { "Cache-Control": "no-store" } });
 }

@@ -1,28 +1,24 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-process.env.DATABASE_PATH = "./data/test-hl7.db";
 process.env.ANTHROPIC_API_KEY = ""; // fără cheie → rezumat local (deterministic)
 process.env.HL7_DEMO_GAP_MS = "0";
 const BASE = new Date();
 
 beforeEach(async () => {
-  const { sqlite } = await import("@/lib/db");
-  const { migrateForTests } = await import("./helpers");
-  migrateForTests(sqlite);
   const { seedDatabase } = await import("@/lib/seed");
-  seedDatabase(BASE);
+  (await seedDatabase(BASE));
   const { setClockOffsetDays } = await import("@/lib/time");
-  setClockOffsetDays(21);
+  (await setClockOffsetDays(21));
   // scenariul: agentul a programat-o la ziua +19
   const { TOOLS } = await import("@/lib/voice/tools");
-  TOOLS.programeaza({ referral_id: "r-001", slot_id: "s-gas-19" });
+  await TOOLS.programeaza({ referral_id: "r-001", slot_id: "s-gas-19" });
 });
 
 describe("parser HL7 v2", () => {
   it("citește separatorii, segmentele și câmpurile (MSH-9, PID-3, PV1-45, DG1-3)", async () => {
     const { buildDischargeMessages } = await import("@/lib/hl7/samples");
     const { parseHl7, extract, validate } = await import("@/lib/hl7/parser");
-    const { adt } = buildDischargeMessages("r-001");
+    const { adt } = (await buildDischargeMessages("r-001"));
     const m = parseHl7(adt);
     expect(m.segments.map((s) => s.name)).toEqual(["MSH", "EVN", "PID", "PV1", "DG1", "ZBT"]);
     const p = extract(m);
@@ -59,13 +55,13 @@ describe("conector HL7 → FHIR", () => {
     expect(r.valid).toBe(false);
     expect(r.ack).toContain("MSA|AE");
     const { getBoard } = await import("@/lib/referrals/queries");
-    expect(getBoard().items.find((i) => i.id === "r-001")!.status).toBe("programata");
+    expect((await getBoard()).items.find((i) => i.id === "r-001")!.status).toBe("programata");
   });
 
   it("identitate nepotrivită (CNP corect, alt nume) → respins pentru siguranță", async () => {
     const { buildDischargeMessages } = await import("@/lib/hl7/samples");
     const { ingestHl7 } = await import("@/lib/hl7/ingest");
-    const { adt } = buildDischargeMessages("r-001");
+    const { adt } = (await buildDischargeMessages("r-001"));
     const r = await ingestHl7(adt.replace("Ionescu^Elena", "Altcineva^Persoana"));
     expect(r.valid).toBe(false);
     expect(r.errors.join(" ")).toContain("nu corespund");
@@ -76,19 +72,19 @@ describe("conector HL7 → FHIR", () => {
     const { ingestHl7, getMessage, validateLetter } = await import("@/lib/hl7/ingest");
     const { getBoard, getPatientFile } = await import("@/lib/referrals/queries");
     const { db, schema } = await import("@/lib/db");
-    const { adt, mdm } = buildDischargeMessages("r-001");
+    const { adt, mdm } = (await buildDischargeMessages("r-001"));
 
     const a = await ingestHl7(adt);
     expect(a.valid).toBe(true);
     expect(a.ack).toContain("MSA|AA");
-    let card = getBoard().items.find((i) => i.id === "r-001")!;
+    let card = (await getBoard()).items.find((i) => i.id === "r-001")!;
     expect(card.status).toBe("efectuata");
-    const types = (getMessage(a.messageId)!.fhirBundle as { entry: { resource: { resourceType: string } }[] }).entry.map((e) => e.resource.resourceType);
+    const types = ((await getMessage(a.messageId))!.fhirBundle as { entry: { resource: { resourceType: string } }[] }).entry.map((e) => e.resource.resourceType);
     expect(types).toEqual(["Encounter", "Condition"]);
 
     const b = await ingestHl7(mdm);
     await b.summaryDone;
-    const msg = getMessage(b.messageId)!;
+    const msg = (await getMessage(b.messageId))!;
     expect(msg.status).toBe("in_asteptare");
     const res = (msg.fhirBundle as { entry: { resource: { resourceType: string; id: string } }[] }).entry.map((e) => e.resource.resourceType);
     expect(res).toEqual(["DocumentReference", "MedicationStatement", "MedicationStatement", "MedicationStatement"]);
@@ -102,23 +98,23 @@ describe("conector HL7 → FHIR", () => {
     expect(summary.changes.diagnostice[0].nou).toBe(true);
 
     // încă nu e verde: așteaptă medicul
-    card = getBoard().items.find((i) => i.id === "r-001")!;
+    card = (await getBoard()).items.find((i) => i.id === "r-001")!;
     expect(card.alert.level).not.toBe("verde");
 
     const closed = await validateLetter(b.messageId, { name: "Dr. Mihaela Dumitrescu" });
     expect(closed.referralId).toBe("r-001");
-    card = getBoard().items.find((i) => i.id === "r-001")!;
+    card = (await getBoard()).items.find((i) => i.id === "r-001")!;
     expect(card.status).toBe("scrisoare_primita");
     expect(card.alert.level).toBe("verde");
 
-    const p = db.select().from(schema.patients).all().find((x) => x.id === "p-001")!;
+    const p = (await db.select().from(schema.patients)).find((x) => x.id === "p-001")!;
     const names = p.medications.map((m) => m.name);
     expect(names).toContain("Pantoprazol");
     expect(names).not.toContain("Aspirină");
     expect(p.medications.find((m) => m.name === "Atorvastatină")!.dose).toBe("40 mg");
     expect(p.conditions.some((c) => c.includes("K63.5"))).toBe(true);
 
-    const evTypes = getPatientFile("p-001")!.referrals[0].events.map((e) => e.type);
+    const evTypes = (await getPatientFile("p-001"))!.referrals[0].events.map((e) => e.type);
     for (const t of ["mesaj_hl7", "efectuata", "validata", "scrisoare_primita"]) expect(evTypes).toContain(t);
     await expect(validateLetter(b.messageId, { name: "x" })).rejects.toThrow();
   });

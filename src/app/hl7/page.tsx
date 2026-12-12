@@ -10,12 +10,12 @@ export const dynamic = "force-dynamic";
 
 const STATUS = { in_asteptare: ["Așteaptă validarea", "bg-galben-soft text-galben"], validat: ["Procesat", "bg-verde-soft text-verde"], respins: ["Respins", "bg-rosu-soft text-rosu"] } as const;
 
-export default function Hl7Index() {
-  const b = getBoard();
-  const rows = db.select({ m: schema.hl7Messages, p: schema.patients }).from(schema.hl7Messages)
+export default async function Hl7Index() {
+  const b = await getBoard();
+  const rows = await db.select({ m: schema.hl7Messages, p: schema.patients }).from(schema.hl7Messages)
     .leftJoin(schema.referrals, eq(schema.hl7Messages.referralId, schema.referrals.id))
     .leftJoin(schema.patients, eq(schema.referrals.patientId, schema.patients.id))
-    .orderBy(desc(schema.hl7Messages.receivedAt)).all();
+    .orderBy(desc(schema.hl7Messages.receivedAt));
   return (
     <PageShell title="Mesaje HL7" now={b.now} clockOffsetDays={b.clockOffsetDays}
       subtitle="Mesaje primite de la spitale (ADT^A03 externare, MDM^T02 scrisoare medicală). Endpoint: POST /api/hl7, răspuns ACK HL7.">

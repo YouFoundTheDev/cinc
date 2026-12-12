@@ -19,24 +19,27 @@ export type AddEventInput = {
   at?: Date;
 };
 
-export function addEvent(input: AddEventInput) {
-  const at = (input.at ?? nowDemo()).toISOString();
-  const row = db.insert(schema.events).values({
+export async function addEvent(input: AddEventInput) {
+  const at = (input.at ?? (await nowDemo())).toISOString();
+  const [row] = await db.insert(schema.events).values({
     referralId: input.referralId, patientId: input.patientId, type: input.type, at,
     actor: input.actor, title: input.title, detail: input.detail ?? null, payload: input.payload ?? null,
-  }).returning().get();
-  publish({ kind: "event.added", referralId: input.referralId ?? undefined, patientId: input.patientId, data: { type: input.type, title: input.title } });
+  }).returning();
+  await publish({ kind: "event.added", referralId: input.referralId ?? undefined, patientId: input.patientId, data: { type: input.type, title: input.title } });
   return row;
 }
 
 /** Sincronizare best-effort a Task + ServiceRequest în HAPI; nu blochează UI-ul dacă FHIR e oprit. */
-export function syncReferralToFhir(referralId: string) {
+export async function syncReferralToFhir(referralId: string): Promise<void> {
   if (process.env.CINC_DISABLE_FHIR) return;
-  const r = db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId)).get();
+  if (process.env.VERCEL && !process.env.FHIR_BASE_URL) return; // pe Vercel nu există HAPI local
+  const [r] = await db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId));
   if (!r) return;
-  Promise.all([fhirPut(serviceRequestResource(r)), fhirPut(taskResource(r))]).catch((e) =>
-    console.warn(`[fhir] sincronizare ${referralId} eșuată:`, (e as Error).message),
-  );
+  try {
+    await Promise.all([fhirPut(serviceRequestResource(r)), fhirPut(taskResource(r))]);
+  } catch (e) {
+    console.warn(`[fhir] sincronizare ${referralId} eșuată:`, (e as Error).message);
+  }
 }
 
 export type StatusChange = {
@@ -50,16 +53,17 @@ export type StatusChange = {
 };
 
 /** Mută o trimitere în altă stare: DB + eveniment în timeline + SSE + sincronizare FHIR. */
-export function changeReferralStatus(referralId: string, c: StatusChange) {
-  const before = db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId)).get();
+export async function changeReferralStatus(referralId: string, c: StatusChange) {
+  const [before] = await db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId));
   if (!before) throw new Error(`Trimitere inexistentă: ${referralId}`);
-  const at = (c.at ?? nowDemo()).toISOString();
-  db.update(schema.referrals).set({ status: c.to, updatedAt: at, ...(c.patch ?? {}) }).where(eq(schema.referrals.id, referralId)).run();
-  addEvent({
+  const at = (c.at ?? (await nowDemo())).toISOString();
+  await db.update(schema.referrals).set({ status: c.to, updatedAt: at, ...(c.patch ?? {}) }).where(eq(schema.referrals.id, referralId));
+  await addEvent({
     referralId, patientId: before.patientId, type: c.eventType ?? c.to, actor: c.actor,
     title: c.title, detail: c.detail, at: c.at, payload: { from: before.status, to: c.to },
   });
-  publish({ kind: "referral.changed", referralId, patientId: before.patientId, data: { from: before.status, to: c.to } });
-  syncReferralToFhir(referralId);
-  return db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId)).get()!;
+  await publish({ kind: "referral.changed", referralId, patientId: before.patientId, data: { from: before.status, to: c.to } });
+  await syncReferralToFhir(referralId);
+  const [after] = await db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId));
+  return after;
 }

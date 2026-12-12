@@ -13,13 +13,13 @@ const body = z.object({
 /** Folosit de sesiunea din browser (fallback): transcript live + legarea conversation_id de apel. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const call = getCall(id);
+  const call = await getCall(id);
   if (!call) return NextResponse.json({ error: "Apel inexistent" }, { status: 404 });
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Cerere invalidă" }, { status: 400 });
   if (parsed.data.conversationId || parsed.data.connected) {
-    updateCall(id, { ...(parsed.data.conversationId ? { conversationId: parsed.data.conversationId } : {}), ...(parsed.data.connected ? { status: "in_curs" } : {}) });
+    await updateCall(id, { ...(parsed.data.conversationId ? { conversationId: parsed.data.conversationId } : {}), ...(parsed.data.connected ? { status: "in_curs" } : {}) });
   }
-  if (parsed.data.lines?.length) appendTranscript(id, parsed.data.lines);
+  if (parsed.data.lines?.length) await appendTranscript(id, parsed.data.lines);
   return NextResponse.json({ ok: true });
 }

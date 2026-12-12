@@ -1,25 +1,21 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-process.env.DATABASE_PATH = "./data/test-voice.db";
 process.env.SIM_SPEED = "0";
 process.env.ELEVENLABS_API_KEY = "";
 const BASE = new Date();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 beforeEach(async () => {
-  const { sqlite } = await import("@/lib/db");
-  const { migrateForTests } = await import("./helpers");
-  migrateForTests(sqlite);
   const { seedDatabase } = await import("@/lib/seed");
-  seedDatabase(BASE);
+  (await seedDatabase(BASE));
   const { setClockOffsetDays } = await import("@/lib/time");
-  setClockOffsetDays(14);
+  (await setClockOffsetDays(14));
 });
 
 describe("server tools", () => {
   it("cauta_locuri_disponibile întoarce locuri viitoare la specialitatea trimiterii, cel mai devreme primul (ziua +19)", async () => {
     const { TOOLS } = await import("@/lib/voice/tools");
-    const r = TOOLS.cauta_locuri_disponibile({ referral_id: "r-001" }) as { locuri: { slot_id: string; descriere: string }[] };
+    const r = (await TOOLS.cauta_locuri_disponibile({ referral_id: "r-001" })) as { locuri: { slot_id: string; descriere: string }[] };
     expect(r.locuri.length).toBe(3);
     expect(r.locuri[0].slot_id).toBe("s-gas-19");
     expect(r.locuri[0].descriere).toContain("peste 5 zile");
@@ -28,12 +24,12 @@ describe("server tools", () => {
   it("programeaza mută trimiterea în „programată”, ocupă locul și refuză dublarea", async () => {
     const { TOOLS } = await import("@/lib/voice/tools");
     const { db, schema } = await import("@/lib/db");
-    const ok = TOOLS.programeaza({ referral_id: "r-001", slot_id: "s-gas-19" });
+    const ok = (await TOOLS.programeaza({ referral_id: "r-001", slot_id: "s-gas-19" }));
     expect(ok.succes).toBe(true);
-    const ref = db.select().from(schema.referrals).all().find((r) => r.id === "r-001")!;
+    const ref = (await db.select().from(schema.referrals)).find((r) => r.id === "r-001")!;
     expect(ref.status).toBe("programata");
     expect(ref.scheduledPlace).toBe("Ambulatoriul Clinic Central");
-    const again = TOOLS.programeaza({ referral_id: "r-002", slot_id: "s-gas-19" });
+    const again = (await TOOLS.programeaza({ referral_id: "r-002", slot_id: "s-gas-19" }));
     expect(again.succes).toBe(false);
   });
 
@@ -48,8 +44,8 @@ describe("server tools", () => {
   it("escaladeaza_la_medic face trimiterea ROȘIE și o marchează escaladată", async () => {
     const { TOOLS } = await import("@/lib/voice/tools");
     const { getBoard } = await import("@/lib/referrals/queries");
-    TOOLS.escaladeaza_la_medic({ referral_id: "r-002", motiv: "durere nouă" });
-    const item = getBoard().items.find((i) => i.id === "r-002")!;
+    (await TOOLS.escaladeaza_la_medic({ referral_id: "r-002", motiv: "durere nouă" }));
+    const item = (await getBoard()).items.find((i) => i.id === "r-002")!;
     expect(item.escalated).toBe(true);
     expect(item.alert.level).toBe("rosu");
   });
@@ -72,12 +68,12 @@ describe("apel simulat (mock fără chei)", () => {
     expect(note).toContain("simulat");
     expect(call.mode).toBe("simulat");
     await wait(300);
-    const done = getCall(call.id)!;
+    const done = (await getCall(call.id))!;
     expect(done.status).toBe("incheiat");
     expect(done.summary).toContain("listă de așteptare");
     expect(done.transcript!.length).toBeGreaterThan(8);
     expect(done.transcript![0].text).toContain("asistentul AI"); // se prezintă din prima replică
-    const file = getPatientFile("p-001")!.referrals[0];
+    const file = (await getPatientFile("p-001"))!.referrals[0];
     expect(file.status).toBe("programata");
     const types = file.events.map((e) => e.type);
     for (const t of ["apel_initiat", "bariera", "locuri_cautate", "programata", "apel_incheiat"]) expect(types).toContain(t);
@@ -89,8 +85,8 @@ describe("apel simulat (mock fără chei)", () => {
     const { getBoard } = await import("@/lib/referrals/queries");
     const { call } = await startCall("r-001", { mode: "simulat", scenario: "escaladare" });
     await wait(300);
-    expect(getCall(call.id)!.status).toBe("incheiat");
-    const item = getBoard().items.find((i) => i.id === "r-001")!;
+    expect((await getCall(call.id))!.status).toBe("incheiat");
+    const item = (await getBoard()).items.find((i) => i.id === "r-001")!;
     expect(item.status).toBe("emisa");
     expect(item.escalated).toBe(true);
     expect(item.alert.level).toBe("rosu");
@@ -117,14 +113,14 @@ describe("unelte noi ale agentului (întrebări, reapelare, detalii)", () => {
   it("detalii_trimitere întoarce date exacte; noteaza_intrebare și solicita_reapelare apar în timeline", async () => {
     const { TOOLS } = await import("@/lib/voice/tools");
     const { getPatientFile } = await import("@/lib/referrals/queries");
-    const d = TOOLS.detalii_trimitere({ referral_id: "r-001" }) as { succes: boolean; specialitate: string; zile_ramase: number; acte_necesare: string[] };
+    const d = (await TOOLS.detalii_trimitere({ referral_id: "r-001" })) as { succes: boolean; specialitate: string; zile_ramase: number; acte_necesare: string[] };
     expect(d.succes).toBe(true);
     expect(d.specialitate).toBe("Gastroenterologie");
     expect(d.zile_ramase).toBeGreaterThan(0);
     expect(d.acte_necesare.length).toBeGreaterThan(2);
-    expect(TOOLS.noteaza_intrebare({ referral_id: "r-001", intrebare: "Cât costă consultul?", urgenta: "astazi" }).succes).toBe(true);
-    expect(TOOLS.solicita_reapelare({ referral_id: "r-001", interval: "mâine după-amiază" }).succes).toBe(true);
-    const ev = getPatientFile("p-001")!.referrals[0].events;
+    expect((await TOOLS.noteaza_intrebare({ referral_id: "r-001", intrebare: "Cât costă consultul?", urgenta: "astazi" })).succes).toBe(true);
+    expect((await TOOLS.solicita_reapelare({ referral_id: "r-001", interval: "mâine după-amiază" })).succes).toBe(true);
+    const ev = (await getPatientFile("p-001"))!.referrals[0].events;
     expect(ev.some((e) => e.type === "intrebare" && e.title.includes("AZI"))).toBe(true);
     expect(ev.some((e) => e.type === "reapelare" && (e.detail ?? "").includes("mâine"))).toBe(true);
   });
@@ -135,19 +131,19 @@ describe("Inbox pentru medic", () => {
     const { TOOLS } = await import("@/lib/voice/tools");
     const { getInbox, resolveInboxItem } = await import("@/lib/inbox");
     const { getBoard } = await import("@/lib/referrals/queries");
-    TOOLS.noteaza_intrebare({ referral_id: "r-002", intrebare: "Pot lua pastila înainte de consult?", urgenta: "normala" });
-    TOOLS.escaladeaza_la_medic({ referral_id: "r-001", motiv: "dureri noi" });
-    TOOLS.solicita_reapelare({ referral_id: "r-003", interval: "mâine" });
-    let inbox = getInbox();
+    (await TOOLS.noteaza_intrebare({ referral_id: "r-002", intrebare: "Pot lua pastila înainte de consult?", urgenta: "normala" }));
+    (await TOOLS.escaladeaza_la_medic({ referral_id: "r-001", motiv: "dureri noi" }));
+    (await TOOLS.solicita_reapelare({ referral_id: "r-003", interval: "mâine" }));
+    let inbox = (await getInbox());
     expect(inbox.length).toBe(3);
     expect(inbox[0].kind).toBe("escaladare");
     expect(inbox[0].urgent).toBe(true);
-    expect(getBoard().items.find((i) => i.id === "r-001")!.alert.code).toBe("escaladata");
-    resolveInboxItem(Number(inbox[0].id.slice(2)), { name: "Dr. Test", role: "medic" }, "Am sunat pacienta");
-    inbox = getInbox();
+    expect((await getBoard()).items.find((i) => i.id === "r-001")!.alert.code).toBe("escaladata");
+    (await resolveInboxItem(Number(inbox[0].id.slice(2)), { name: "Dr. Test", role: "medic" }, "Am sunat pacienta"));
+    inbox = (await getInbox());
     expect(inbox.length).toBe(2);
     expect(inbox.some((i) => i.kind === "escaladare")).toBe(false);
-    expect(getBoard().items.find((i) => i.id === "r-001")!.alert.code).not.toBe("escaladata"); // rămâne roșu doar prin regula de 7 zile, nu prin predare
-    expect(() => resolveInboxItem(999999, { name: "x", role: "medic" })).toThrow();
+    expect((await getBoard()).items.find((i) => i.id === "r-001")!.alert.code).not.toBe("escaladata"); // rămâne roșu doar prin regula de 7 zile, nu prin predare
+    await expect(resolveInboxItem(999999, { name: "x", role: "medic" })).rejects.toThrow();
   });
 });

@@ -16,9 +16,11 @@ async function run(id: string, label: string, fn: () => Promise<Omit<Check, "id"
 export async function runHealthChecks(): Promise<Check[]> {
   const url = (process.env.PUBLIC_BASE_URL ?? "").replace(/\/$/, "");
   const checks = await Promise.all([
-    run("db", "Baza de date (SQLite)", async () => {
-      const p = db.select({ n: count() }).from(schema.patients).get()!.n; const r = db.select({ n: count() }).from(schema.referrals).get()!.n;
-      return { status: p >= 40 ? "ok" : "warn", detail: `${p} pacienți sintetici, ${r} trimiteri` };
+    run("db", "Baza de date (Postgres)", async () => {
+      const [[pc], [rc]] = await Promise.all([db.select({ n: count() }).from(schema.patients), db.select({ n: count() }).from(schema.referrals)]);
+      const p = pc.n, r = rc.n;
+      const driver = process.env.DATABASE_URL ? "Supabase (Postgres)" : "PGlite local";
+      return { status: p >= 40 ? "ok" : "warn", detail: `${driver} · ${p} pacienți sintetici, ${r} trimiteri` };
     }),
     run("fhir", "HAPI FHIR R4 (Docker)", async () => {
       if (!(await fhirAvailable())) return { status: "fail", detail: "HAPI nu răspunde. Pornește: colima start && docker compose up -d" };
@@ -53,7 +55,7 @@ export async function runHealthChecks(): Promise<Check[]> {
       return res.ok ? { status: "ok", detail: `cheie validă · model ${process.env.OPENROUTER_MODEL || "anthropic/claude-sonnet-5.5"}` } : { status: "fail", detail: `OpenRouter ${res.status}: cheie respinsă` };
     }),
     run("mod", "Mod apel „Sună pacientul”", async () => {
-      const req = getCallMode(); const eff = effectiveMode(req);
+      const req = await getCallMode(); const eff = effectiveMode(req);
       return { status: eff.mode === "telefon" ? "ok" : "warn", detail: `cerut: ${req} · efectiv: ${eff.mode}${eff.reason ? ` (${eff.reason})` : ""}` };
     }),
     run("sig", "Siguranță apeluri", async () => {
@@ -65,7 +67,7 @@ export async function runHealthChecks(): Promise<Check[]> {
       return missing.length ? { status: "warn", detail: `lipsesc din .env: ${missing.join(", ")} (se folosesc valori de dezvoltare)` } : { status: "ok", detail: "secrete și parole setate în .env" };
     }),
     run("audit", "Jurnal de audit (lanț de hash)", async () => {
-      const v = verifyAuditChain();
+      const v = await verifyAuditChain();
       return v.ok ? { status: "ok", detail: `lanț intact, ${v.count} intrări` } : { status: "fail", detail: `integritate compromisă la #${v.brokenAt}: ${v.reason}` };
     }),
   ]);

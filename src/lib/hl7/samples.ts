@@ -22,11 +22,11 @@ export const serviceToSpecialty = (code: string) => Object.entries(SERVICE_CODE)
  * Mesajele HL7 v2 pentru scenariul demo (dna Ionescu, FIT pozitiv → colonoscopie cu polipectomie).
  * Pentru alte trimiteri generează o externare generică, ca butonul să funcționeze pe orice card.
  */
-export function buildDischargeMessages(referralId: string) {
-  const r = db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId)).get();
+export async function buildDischargeMessages(referralId: string) {
+  const [r] = await db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId));
   if (!r) throw new Error("Trimitere inexistentă");
-  const p = db.select().from(schema.patients).where(eq(schema.patients.id, r.patientId)).get()!;
-  const now = nowDemo();
+  const [p] = await db.select().from(schema.patients).where(eq(schema.patients.id, r.patientId));
+  const now = await nowDemo();
   const visit = r.scheduledAt ? new Date(r.scheduledAt) : addDays(now, -2);
   const admit = new Date(visit); const discharge = new Date(visit.getTime() + 80 * 60_000);
   const gastro = r.specialty === "Gastroenterologie";

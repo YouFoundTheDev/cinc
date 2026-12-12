@@ -16,7 +16,8 @@ export default defineConfig({
     screenshot: "off",
     trace: "retain-on-failure",
   },
-  webServer: {
+  // Cu E2E_BASE_URL setat, testele rulează pe un server deja pornit (local pe alt port sau Vercel).
+  webServer: process.env.E2E_BASE_URL ? undefined : {
     command: "SIM_SPEED=5 pnpm dev",
     url: "http://localhost:3000",
     reuseExistingServer: true,

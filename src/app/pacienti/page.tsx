@@ -4,7 +4,7 @@ import { listPatients } from "../api/patients/route";
 
 export const dynamic = "force-dynamic";
 
-export default function PacientiPage() {
-  const b = getBoard();
-  return <PatientsList initial={{ patients: listPatients() }} now={b.now} clockOffsetDays={b.clockOffsetDays} />;
+export default async function PacientiPage() {
+  const [b, patients] = await Promise.all([getBoard(), listPatients()]);
+  return <PatientsList initial={{ patients }} now={b.now} clockOffsetDays={b.clockOffsetDays} />;
 }

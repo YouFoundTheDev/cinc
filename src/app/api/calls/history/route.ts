@@ -10,11 +10,11 @@ export type CallRow = {
   transcript: { role: string; text: string }[] | null; lines: number;
 };
 
-export function getCallHistory(): CallRow[] {
-  return db.select({ c: schema.calls, p: schema.patients, r: schema.referrals }).from(schema.calls)
+export async function getCallHistory(): Promise<CallRow[]> {
+  return (await db.select({ c: schema.calls, p: schema.patients, r: schema.referrals }).from(schema.calls)
     .innerJoin(schema.patients, eq(schema.calls.patientId, schema.patients.id))
     .innerJoin(schema.referrals, eq(schema.calls.referralId, schema.referrals.id))
-    .orderBy(desc(schema.calls.startedAt)).all()
+    .orderBy(desc(schema.calls.startedAt)))
     .map(({ c, p, r }) => ({
       id: c.id, referralId: c.referralId, patientId: c.patientId, patientName: `${p.firstName} ${p.lastName}`, specialty: r.specialty,
       mode: c.mode, status: c.status, startedAt: c.startedAt, endedAt: c.endedAt, outcome: c.outcome, summary: c.summary,
@@ -22,6 +22,6 @@ export function getCallHistory(): CallRow[] {
     }));
 }
 
-export function GET() {
-  return NextResponse.json({ calls: getCallHistory() }, { headers: { "Cache-Control": "no-store" } });
+export async function GET() {
+  return NextResponse.json({ calls: await getCallHistory() }, { headers: { "Cache-Control": "no-store" } });
 }

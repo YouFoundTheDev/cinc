@@ -8,11 +8,11 @@ export type CallContext = {
   patient: typeof schema.patients.$inferSelect;
 };
 
-export function getCallContext(referralId: string): CallContext | null {
-  const referral = db.select().from(schema.referrals).where(eq(schema.referrals.id, referralId)).get();
-  if (!referral) return null;
-  const patient = db.select().from(schema.patients).where(eq(schema.patients.id, referral.patientId)).get();
-  return patient ? { referral, patient } : null;
+export async function getCallContext(referralId: string): Promise<CallContext | null> {
+  const [row] = await db.select({ referral: schema.referrals, patient: schema.patients }).from(schema.referrals)
+    .innerJoin(schema.patients, eq(schema.referrals.patientId, schema.patients.id))
+    .where(eq(schema.referrals.id, referralId));
+  return row ?? null;
 }
 
 export const adresare = (p: { sex: "F" | "M"; lastName: string }) => `${p.sex === "F" ? "doamna" : "domnul"} ${p.lastName}`;

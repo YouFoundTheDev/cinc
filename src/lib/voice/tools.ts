@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, or } from "drizzle-orm";
 import { db, schema } from "../db";
 import { audit } from "../audit";
 import { publish } from "../events/bus";
@@ -29,22 +29,23 @@ export function normalizeBarrier(raw: unknown): Barrier {
 }
 
 /** Apelul activ căruia îi aparține acest tool: după conversation_id, altfel ultimul apel deschis pentru trimitere. */
-export function findActiveCall(referralId: string, conversationId?: string) {
+export async function findActiveCall(referralId: string, conversationId?: string) {
   if (conversationId) {
-    const c = db.select().from(schema.calls).where(eq(schema.calls.conversationId, conversationId)).get();
+    const [c] = await db.select().from(schema.calls).where(eq(schema.calls.conversationId, conversationId));
     if (c) return c;
   }
-  const open = db.select().from(schema.calls).where(eq(schema.calls.referralId, referralId)).all()
-    .filter((c) => c.status === "initiat" || c.status === "in_curs");
-  return open.sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0] ?? null;
+  const open = await db.select().from(schema.calls)
+    .where(and(eq(schema.calls.referralId, referralId), inArray(schema.calls.status, ["initiat", "in_curs"])))
+    .orderBy(asc(schema.calls.startedAt));
+  return open[open.length - 1] ?? null;
 }
 
-function touchCall(referralId: string, conversationId?: string) {
-  const call = findActiveCall(referralId, conversationId);
+async function touchCall(referralId: string, conversationId?: string) {
+  const call = await findActiveCall(referralId, conversationId);
   if (call && call.status === "initiat") {
-    db.update(schema.calls).set({ status: "in_curs", conversationId: call.conversationId ?? conversationId ?? null }).where(eq(schema.calls.id, call.id)).run();
+    await db.update(schema.calls).set({ status: "in_curs", conversationId: call.conversationId ?? conversationId ?? null }).where(eq(schema.calls.id, call.id));
   }
-  if (call) publish({ kind: "call.updated", referralId, patientId: call.patientId, data: { callId: call.id, status: call.status === "initiat" ? "in_curs" : call.status } });
+  if (call) await publish({ kind: "call.updated", referralId, patientId: call.patientId, data: { callId: call.id, status: call.status === "initiat" ? "in_curs" : call.status } });
   return call;
 }
 
@@ -53,15 +54,15 @@ const describeSlot = (s: typeof schema.slots.$inferSelect, now: Date) => {
   return `${fmtLong(s.startsAt)}, ora ${fmtTime(s.startsAt)}, la ${s.place}, cu ${s.doctor} (peste ${days} ${days === 1 ? "zi" : "zile"})`;
 };
 
-export function cautaLocuriDisponibile(input: ToolInput): ToolResult {
-  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+export async function cautaLocuriDisponibile(input: ToolInput): Promise<ToolResult> {
+  const ctx = input.referral_id ? await getCallContext(input.referral_id) : null;
   if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
-  const now = nowDemo();
-  const slots = db.select().from(schema.slots)
+  const now = await nowDemo();
+  const slots = await db.select().from(schema.slots)
     .where(and(eq(schema.slots.specialty, ctx.referral.specialty), isNull(schema.slots.bookedByReferralId), gt(schema.slots.startsAt, now.toISOString())))
-    .orderBy(asc(schema.slots.startsAt)).limit(3).all();
-  touchCall(ctx.referral.id, input.conversation_id);
-  addEvent({
+    .orderBy(asc(schema.slots.startsAt)).limit(3);
+  await touchCall(ctx.referral.id, input.conversation_id);
+  await addEvent({
     referralId: ctx.referral.id, patientId: ctx.patient.id, type: "locuri_cautate", actor: "Agent AI",
     title: `Caută locuri la ${ctx.referral.specialty.toLowerCase()}`,
     detail: slots.length ? `${slots.length} locuri găsite; primul: ${describeSlot(slots[0], now)}` : "Nu există locuri libere în perioada următoare",
@@ -75,65 +76,67 @@ export function cautaLocuriDisponibile(input: ToolInput): ToolResult {
   };
 }
 
-export function programeaza(input: ToolInput): ToolResult {
-  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+export async function programeaza(input: ToolInput): Promise<ToolResult> {
+  const ctx = input.referral_id ? await getCallContext(input.referral_id) : null;
   if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
   const r = ctx.referral;
   if (!["emisa", "programata"].includes(r.status)) return { succes: false, mesaj: "Trimiterea nu mai poate fi programată." };
-  const slot = db.select().from(schema.slots).where(eq(schema.slots.id, String(input.slot_id ?? ""))).get();
+  const [slot] = await db.select().from(schema.slots).where(eq(schema.slots.id, String(input.slot_id ?? "")));
   if (!slot || slot.specialty !== r.specialty) return { succes: false, mesaj: "Locul ales nu există. Caută din nou locurile disponibile." };
   if (slot.bookedByReferralId && slot.bookedByReferralId !== r.id) return { succes: false, mesaj: "Locul a fost ocupat între timp. Caută din nou." };
-  const now = nowDemo();
-  // eliberăm o eventuală programare anterioară a aceleiași trimiteri
-  db.update(schema.slots).set({ bookedByReferralId: null }).where(eq(schema.slots.bookedByReferralId, r.id)).run();
-  db.update(schema.slots).set({ bookedByReferralId: r.id }).where(eq(schema.slots.id, slot.id)).run();
-  touchCall(r.id, input.conversation_id);
-  changeReferralStatus(r.id, {
+  const now = await nowDemo();
+  // rezervare atomică (două apeluri simultane nu pot lua același loc), apoi eliberăm o eventuală programare anterioară
+  const claimed = await db.update(schema.slots).set({ bookedByReferralId: r.id })
+    .where(and(eq(schema.slots.id, slot.id), or(isNull(schema.slots.bookedByReferralId), eq(schema.slots.bookedByReferralId, r.id)))).returning({ id: schema.slots.id });
+  if (!claimed.length) return { succes: false, mesaj: "Locul a fost ocupat între timp. Caută din nou." };
+  await db.update(schema.slots).set({ bookedByReferralId: null }).where(and(eq(schema.slots.bookedByReferralId, r.id), ne(schema.slots.id, slot.id)));
+  await touchCall(r.id, input.conversation_id);
+  await changeReferralStatus(r.id, {
     to: "programata", actor: "Agent AI", eventType: "programata",
     title: `Programat de agentul AI: ${fmtLong(slot.startsAt)}, ${fmtTime(slot.startsAt)}`,
     detail: `${slot.place} · ${slot.doctor}`,
     patch: { scheduledAt: slot.startsAt, scheduledPlace: slot.place },
   });
-  audit({ actor: "Agent AI", role: "agent", action: "programare.agent", subject: ctx.patient.id, purpose: "Programare la specialist cerută de pacient în apel", data: `Trimitere ${r.id}, loc ${slot.id}` });
+  await audit({ actor: "Agent AI", role: "agent", action: "programare.agent", subject: ctx.patient.id, purpose: "Programare la specialist cerută de pacient în apel", data: `Trimitere ${r.id}, loc ${slot.id}` });
   return { succes: true, confirmare: `Programat: ${describeSlot(slot, now)}.`, mesaj: "Confirmă pacientului data, ora și locul." };
 }
 
-export function noteazaBariera(input: ToolInput): ToolResult {
-  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+export async function noteazaBariera(input: ToolInput): Promise<ToolResult> {
+  const ctx = input.referral_id ? await getCallContext(input.referral_id) : null;
   if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
   const tip = normalizeBarrier(input.tip);
   const detalii = String(input.detalii ?? "").slice(0, 500) || null;
-  touchCall(ctx.referral.id, input.conversation_id);
-  db.update(schema.referrals).set({ barrier: tip, barrierNote: detalii }).where(eq(schema.referrals.id, ctx.referral.id)).run();
-  addEvent({
+  await touchCall(ctx.referral.id, input.conversation_id);
+  await db.update(schema.referrals).set({ barrier: tip, barrierNote: detalii }).where(eq(schema.referrals.id, ctx.referral.id));
+  await addEvent({
     referralId: ctx.referral.id, patientId: ctx.patient.id, type: "bariera", actor: "Agent AI",
     title: `Barieră notată: ${tip}`, detail: detalii, payload: { tip },
   });
-  publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, barrier: tip } });
-  audit({ actor: "Agent AI", role: "agent", action: "bariera.agent", subject: ctx.patient.id, purpose: "Notare motiv neprogramare", data: `Barieră: ${tip}` });
+  await publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, barrier: tip } });
+  await audit({ actor: "Agent AI", role: "agent", action: "bariera.agent", subject: ctx.patient.id, purpose: "Notare motiv neprogramare", data: `Barieră: ${tip}` });
   return { succes: true, mesaj: "Am notat motivul." };
 }
 
-export function escaladeazaLaMedic(input: ToolInput): ToolResult {
-  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+export async function escaladeazaLaMedic(input: ToolInput): Promise<ToolResult> {
+  const ctx = input.referral_id ? await getCallContext(input.referral_id) : null;
   if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
   const motiv = String(input.motiv ?? "").slice(0, 600) || "Pacientul a raportat simptome noi sau agravare.";
-  touchCall(ctx.referral.id, input.conversation_id);
-  changeReferralStatus(ctx.referral.id, {
+  await touchCall(ctx.referral.id, input.conversation_id);
+  await changeReferralStatus(ctx.referral.id, {
     to: ctx.referral.status, actor: "Agent AI", eventType: "escaladata",
     title: "Predat imediat medicului de familie", detail: motiv, patch: { escalated: true },
   });
-  audit({ actor: "Agent AI", role: "agent", action: "escaladare.agent", subject: ctx.patient.id, purpose: "Predare imediată către medic: simptome noi/agravare raportate de pacient", data: "Motiv raportat (text liber)" });
+  await audit({ actor: "Agent AI", role: "agent", action: "escaladare.agent", subject: ctx.patient.id, purpose: "Predare imediată către medic: simptome noi/agravare raportate de pacient", data: "Motiv raportat (text liber)" });
   return { succes: true, mesaj: "Medicul a fost anunțat imediat. Spune pacientului că medicul îl va contacta și că, dacă este o urgență, trebuie să sune la 112. Nu da sfaturi medicale." };
 }
 
-export function detaliiTrimitere(input: ToolInput): ToolResult {
-  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+export async function detaliiTrimitere(input: ToolInput): Promise<ToolResult> {
+  const ctx = input.referral_id ? await getCallContext(input.referral_id) : null;
   if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
   const r = ctx.referral;
-  const now = nowDemo();
+  const now = await nowDemo();
   const zileRamase = Math.max(0, Math.ceil(diffDays(r.expiresAt, now)));
-  touchCall(r.id, input.conversation_id);
+  await touchCall(r.id, input.conversation_id);
   return {
     succes: true,
     specialitate: r.specialty,
@@ -149,37 +152,37 @@ export function detaliiTrimitere(input: ToolInput): ToolResult {
   };
 }
 
-export function noteazaIntrebare(input: ToolInput): ToolResult {
-  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+export async function noteazaIntrebare(input: ToolInput): Promise<ToolResult> {
+  const ctx = input.referral_id ? await getCallContext(input.referral_id) : null;
   if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
   const intrebare = String(input.intrebare ?? "").slice(0, 600) || "Pacientul a cerut să fie contactat de cabinet.";
   const urgenta = String(input.urgenta ?? "normala") === "astazi" ? "astazi" : "normala";
-  touchCall(ctx.referral.id, input.conversation_id);
-  addEvent({
+  await touchCall(ctx.referral.id, input.conversation_id);
+  await addEvent({
     referralId: ctx.referral.id, patientId: ctx.patient.id, type: "intrebare", actor: "Agent AI",
     title: urgenta === "astazi" ? "Întrebare de la pacient — de revenit AZI" : "Întrebare de la pacient pentru cabinet",
     detail: intrebare, payload: { urgenta },
   });
-  publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, question: true } });
-  audit({ actor: "Agent AI", role: "agent", action: "intrebare.agent", subject: ctx.patient.id, purpose: "Întrebare a pacientului predată cabinetului (fără răspuns medical din partea agentului)", data: "Întrebare (text liber)" });
+  await publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, question: true } });
+  await audit({ actor: "Agent AI", role: "agent", action: "intrebare.agent", subject: ctx.patient.id, purpose: "Întrebare a pacientului predată cabinetului (fără răspuns medical din partea agentului)", data: "Întrebare (text liber)" });
   return { succes: true, mesaj: "Am notat întrebarea; cabinetul îl va contacta pe pacient. Spune-i asta și revino la trimitere." };
 }
 
-export function solicitaReapelare(input: ToolInput): ToolResult {
-  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+export async function solicitaReapelare(input: ToolInput): Promise<ToolResult> {
+  const ctx = input.referral_id ? await getCallContext(input.referral_id) : null;
   if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
   const interval = String(input.interval ?? "").slice(0, 200) || "la un moment mai potrivit";
-  touchCall(ctx.referral.id, input.conversation_id);
-  addEvent({
+  await touchCall(ctx.referral.id, input.conversation_id);
+  await addEvent({
     referralId: ctx.referral.id, patientId: ctx.patient.id, type: "reapelare", actor: "Agent AI",
     title: "Pacientul cere să fie sunat înapoi", detail: `Interval dorit: ${interval}`, payload: { interval },
   });
-  publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, callback: true } });
-  audit({ actor: "Agent AI", role: "agent", action: "reapelare.agent", subject: ctx.patient.id, purpose: "Cerere de reapelare a pacientului", data: `Interval: ${interval}` });
+  await publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, callback: true } });
+  await audit({ actor: "Agent AI", role: "agent", action: "reapelare.agent", subject: ctx.patient.id, purpose: "Cerere de reapelare a pacientului", data: `Interval: ${interval}` });
   return { succes: true, mesaj: `Am notat că vrea să fie sunat: ${interval}. Confirmă-i și încheie politicos.` };
 }
 
-export const TOOLS: Record<string, (i: ToolInput) => ToolResult> = {
+export const TOOLS: Record<string, (i: ToolInput) => Promise<ToolResult>> = {
   cauta_locuri_disponibile: cautaLocuriDisponibile,
   programeaza,
   noteaza_bariera: noteazaBariera,

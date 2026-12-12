@@ -5,6 +5,7 @@ import { getSession } from "@/lib/auth/server";
 import { effectiveMode, getCallMode, setCallMode, startCall } from "@/lib/voice/calls";
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300; // simularea / interogarea ElevenLabs continuă în fundal (waitUntil) după răspuns
 
 const body = z.object({
   referralId: z.string(),
@@ -18,15 +19,15 @@ export async function POST(req: Request) {
   try {
     const { call, note } = await startCall(parsed.data.referralId, parsed.data);
     const s = await getSession();
-    audit({ actor: s?.n ?? "necunoscut", role: s?.r ?? "necunoscut", action: "apel.initiat", subject: call.patientId, purpose: "Reamintire trimitere / programare prin agent vocal AI", data: `Nume, telefon, specialitate, date trimitere · mod: ${call.mode}` });
+    await audit({ actor: s?.n ?? "necunoscut", role: s?.r ?? "necunoscut", action: "apel.initiat", subject: call.patientId, purpose: "Reamintire trimitere / programare prin agent vocal AI", data: `Nume, telefon, specialitate, date trimitere · mod: ${call.mode}` });
     return NextResponse.json({ call, note });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 404 });
   }
 }
 
-export function GET() {
-  const requested = getCallMode();
+export async function GET() {
+  const requested = await getCallMode();
   return NextResponse.json({ requested, effective: effectiveMode(requested) });
 }
 
@@ -34,6 +35,6 @@ export function GET() {
 export async function PUT(req: Request) {
   const parsed = z.object({ mode: z.enum(["telefon", "browser", "simulat"]) }).safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Cerere invalidă" }, { status: 400 });
-  setCallMode(parsed.data.mode);
+  await setCallMode(parsed.data.mode);
   return NextResponse.json({ requested: parsed.data.mode, effective: effectiveMode(parsed.data.mode) });
 }

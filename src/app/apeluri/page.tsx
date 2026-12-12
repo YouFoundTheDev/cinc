@@ -4,7 +4,7 @@ import { getCallHistory } from "../api/calls/history/route";
 
 export const dynamic = "force-dynamic";
 
-export default function ApeluriPage() {
-  const b = getBoard();
-  return <CallsHistory initial={{ calls: getCallHistory() }} now={b.now} clockOffsetDays={b.clockOffsetDays} />;
+export default async function ApeluriPage() {
+  const [b, calls] = await Promise.all([getBoard(), getCallHistory()]);
+  return <CallsHistory initial={{ calls }} now={b.now} clockOffsetDays={b.clockOffsetDays} />;
 }

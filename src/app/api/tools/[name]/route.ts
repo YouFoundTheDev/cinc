@@ -12,7 +12,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ name: string }
   if (!tool) return NextResponse.json({ error: `Tool necunoscut: ${name}` }, { status: 404 });
   const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
   try {
-    return NextResponse.json(tool(body));
+    return NextResponse.json(await tool(body));
   } catch (e) {
     return NextResponse.json({ succes: false, mesaj: `Eroare: ${(e as Error).message}` }, { status: 500 });
   }

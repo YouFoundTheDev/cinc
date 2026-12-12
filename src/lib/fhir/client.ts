@@ -22,7 +22,7 @@ export async function fhirAvailable(): Promise<boolean> {
 }
 
 /** Trimite un Bundle de tip transaction. Aruncă la eroare HTTP. */
-export async function fhirTransaction(entries: { resource?: FhirResource; method: "PUT" | "POST" | "DELETE"; url: string }[]) {
+export async function fhirTransaction(entries: { resource?: FhirResource; method: "PUT" | "POST" | "DELETE"; url: string }[], timeoutMs = 20000) {
   const bundle = {
     resourceType: "Bundle",
     type: "transaction",
@@ -31,7 +31,7 @@ export async function fhirTransaction(entries: { resource?: FhirResource; method
       request: { method: e.method, url: e.url },
     })),
   };
-  const res = await fhirFetch("/", { method: "POST", body: JSON.stringify(bundle) }, 20000);
+  const res = await fhirFetch("/", { method: "POST", body: JSON.stringify(bundle) }, timeoutMs);
   if (!res.ok) throw new Error(`FHIR transaction ${res.status}: ${(await res.text()).slice(0, 500)}`);
   return res.json();
 }

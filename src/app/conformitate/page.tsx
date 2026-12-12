@@ -18,12 +18,15 @@ function Card({ icon: Icon, title, children, testid }: { icon: React.ComponentTy
 }
 const Li = ({ children }: { children: React.ReactNode }) => <li className="flex gap-2.5"><span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-bucla" /><span>{children}</span></li>;
 
-export default function ConformitatePage() {
-  const b = getBoard();
-  const patients = db.select().from(schema.patients).all();
+export default async function ConformitatePage() {
+  const [b, patients, [eventsRow], audit] = await Promise.all([
+    getBoard(),
+    db.select().from(schema.patients),
+    db.select({ n: count() }).from(schema.events),
+    verifyAuditChain(),
+  ]);
   const validCnp = patients.filter((p) => isValidCnp(p.cnp)).length;
-  const events = db.select({ n: count() }).from(schema.events).get()!.n;
-  const audit = verifyAuditChain();
+  const events = eventsRow.n;
   return (
     <PageShell title="Securitate și conformitate" now={b.now} clockOffsetDays={b.clockOffsetDays}
       subtitle="Ce protejează CINC, cum se poate verifica pe loc și ce lipsește încă pentru un cabinet real.">

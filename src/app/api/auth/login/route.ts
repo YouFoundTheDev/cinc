@@ -21,11 +21,11 @@ export async function POST(req: Request) {
   const acc = checkCredentials(parsed.data.username, parsed.data.password);
   if (!acc) {
     attempts.set(ip, [...recent, now]);
-    audit({ actor: parsed.data.username.slice(0, 40), role: "necunoscut", action: "auth.login_esuat", purpose: "Încercare de autentificare eșuată", data: "Utilizator/parolă" });
+    await audit({ actor: parsed.data.username.slice(0, 40), role: "necunoscut", action: "auth.login_esuat", purpose: "Încercare de autentificare eșuată", data: "Utilizator/parolă" });
     return NextResponse.json({ error: "Utilizator sau parolă incorecte" }, { status: 401 });
   }
   attempts.delete(ip);
-  audit({ actor: acc.name, role: acc.role, action: "auth.login", purpose: "Autentificare în aplicație", data: "Sesiune nouă" });
+  await audit({ actor: acc.name, role: acc.role, action: "auth.login", purpose: "Autentificare în aplicație", data: "Sesiune nouă" });
   const res = NextResponse.json({ ok: true, name: acc.name, role: acc.role });
   res.cookies.set(SESSION_COOKIE, createSessionToken({ u: acc.username, n: acc.name, r: acc.role }), {
     httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: SESSION_TTL_SECS,

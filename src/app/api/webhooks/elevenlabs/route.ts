@@ -22,7 +22,7 @@ export async function POST(req: Request) {
 
   const data = event.data as { conversation_id?: string; transcript?: Turn[]; analysis?: { transcript_summary?: string; call_successful?: string }; metadata?: { termination_reason?: string } };
   const conversationId = data.conversation_id;
-  const call = conversationId ? db.select().from(schema.calls).where(eq(schema.calls.conversationId, conversationId)).get() : null;
+  const [call] = conversationId ? await db.select().from(schema.calls).where(eq(schema.calls.conversationId, conversationId)) : [];
   if (!call) return NextResponse.json({ received: true, matched: false });
 
   if (event.type === "post_call_transcription") {

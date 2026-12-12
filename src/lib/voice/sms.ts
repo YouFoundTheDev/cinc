@@ -1,16 +1,16 @@
 import { fmtDate } from "../format";
 import { addEvent } from "../referrals/service";
 import { CABINET } from "../seed/data";
-import { getCallContext, realContactAllowed } from "./context";
+import { getCallContext, realContactAllowed, type CallContext } from "./context";
 
-export function smsText(ctx: NonNullable<ReturnType<typeof getCallContext>>) {
+export function smsText(ctx: CallContext) {
   const { referral: r } = ctx;
   return `${CABINET.name}: aveți o trimitere la ${r.specialty.toLowerCase()} valabilă până la ${fmtDate(r.expiresAt)}. Vă rugăm să sunați la cabinet pentru ajutor cu programarea. Mesaj automat.`;
 }
 
 /** SMS prin API-ul Twilio (fără SDK). Fără chei → simulat, marcat clar în timeline. */
 export async function sendPatientSms(referralId: string, reason: string) {
-  const ctx = getCallContext(referralId);
+  const ctx = await getCallContext(referralId);
   if (!ctx) return { ok: false, simulated: true };
   const body = smsText(ctx);
   const sid = process.env.TWILIO_ACCOUNT_SID, from = process.env.TWILIO_SMS_FROM;
@@ -30,7 +30,7 @@ export async function sendPatientSms(referralId: string, reason: string) {
       if (!res.ok) error = `Twilio ${res.status}`;
     } catch (e) { ok = false; error = (e as Error).message; }
   }
-  addEvent({
+  await addEvent({
     referralId, patientId: ctx.patient.id, type: "sms", actor: "Sistem",
     title: ok ? `SMS ${simulated ? "(simulat) " : ""}trimis pacientului` : "SMS netrimis",
     detail: ok ? `${reason} — „${body}”` : error ?? "Eroare necunoscută",

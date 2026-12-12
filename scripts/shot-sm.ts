@@ -12,4 +12,4 @@ async function main() {
   await page.screenshot({ path: out });
   await browser.close();
 }
-main();
+void main();

@@ -1,4 +1,5 @@
-import { db, schema, sqlite } from "../db";
+import { sql } from "drizzle-orm";
+import { db, ready, schema } from "../db";
 import { syntheticCnp } from "../cnp";
 import { addDays } from "../time";
 import { fhirAvailable, fhirTransaction } from "../fhir/client";
@@ -17,30 +18,33 @@ function atHour(base: Date, dayOffset: number, hour: number, minute = 0) {
   return d;
 }
 
-/** Repopulează SQLite cu date sintetice, ancorate la `base` (ziua 0 a demo-ului). */
-export function seedDatabase(base: Date = new Date()) {
-  const tx = sqlite.transaction(() => {
-    for (const t of ["hl7_messages", "calls", "events", "slots", "referrals", "patients", "users", "app_state"]) {
-      sqlite.prepare(`DELETE FROM ${t}`).run();
-    }
-    sqlite.prepare("DELETE FROM sqlite_sequence WHERE name != 'audit_log'").run();
+/** Repopulează Postgres cu date sintetice, ancorate la `base` (ziua 0 a demo-ului). Jurnalul de audit NU se atinge. */
+export async function seedDatabase(base: Date = new Date()): Promise<void> {
+  await ready;
+  await db.transaction(async (tx) => {
+    // un singur TRUNCATE (FK-uri între tabele) + reset identități; audit_log rămâne neatins (append-only)
+    await tx.execute(sql`TRUNCATE TABLE hl7_messages, calls, events, slots, referrals, patients, users, app_state RESTART IDENTITY`);
+    // live_events: DELETE, nu TRUNCATE — numărătoarea (seq) nu se repornește, ca fluxurile SSE deschise să primească în continuare evenimente
+    await tx.execute(sql`DELETE FROM live_events`);
 
-    db.insert(schema.users).values([
+    await tx.insert(schema.users).values([
       { id: "u-medic", username: "medic", displayName: CABINET.doctorName, role: "medic" },
       { id: "u-asistent", username: "asistent", displayName: CABINET.nurseName, role: "asistent" },
-    ]).run();
+    ]);
 
     // Pacienți (CNP sintetic, cifră de control invalidă). Telefonul lui Elena vine din .env pentru apelul real.
-    db.insert(schema.patients).values(
+    await tx.insert(schema.patients).values(
       PATIENTS.map((p, i) => ({
         id: p.id, lastName: p.lastName, firstName: p.firstName, sex: p.sex, birthDate: p.birthDate,
         cnp: syntheticCnp(p.sex, p.birthDate, 40, 100 + i),
         phone: i === 0 && process.env.DEMO_PATIENT_PHONE ? process.env.DEMO_PATIENT_PHONE : `+40700000${String(100 + i).slice(-3)}`,
         city: p.city, medications: p.meds, conditions: p.conditions,
       })),
-    ).run();
+    );
 
-    // Trimiteri + istoricul lor de evenimente
+    // Trimiteri + istoricul lor de evenimente (inserate în bloc, după trimiteri, din cauza FK)
+    const refRows: (typeof schema.referrals.$inferInsert)[] = [];
+    const allEvents: (typeof schema.events.$inferInsert)[] = [];
     REFERRALS.forEach((r, i) => {
       const id = `r-${String(i + 1).padStart(3, "0")}`;
       const patient = PATIENTS[r.patient - 1];
@@ -66,16 +70,18 @@ export function seedDatabase(base: Date = new Date()) {
       const last = [issued, sched && addDays(issued, 2), perf, letter, r.state === "expirata" ? expires : null]
         .filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime()).pop()!;
 
-      db.insert(schema.referrals).values({
+      refRows.push({
         id, patientId: patient.id, specialty: r.specialty, priority: r.priority, reason: r.reason,
         issuedAt: iso(issued), expiresAt: iso(expires), status: r.state,
         scheduledAt: sched ? iso(sched) : null, scheduledPlace: r.place ?? null,
         performedAt: perf ? iso(perf) : null, letterReceivedAt: letter ? iso(letter) : null,
         barrier: r.barrier ?? null, barrierNote: r.barrierNote ?? null,
         blockedReason: r.blocked ?? null, escalated: false, updatedAt: iso(last),
-      }).run();
-      db.insert(schema.events).values(evs).run();
+      });
+      allEvents.push(...evs);
     });
+    await tx.insert(schema.referrals).values(refRows);
+    await tx.insert(schema.events).values(allEvents);
 
     // Locuri disponibile la specialiști (simulate)
     const slots: (typeof schema.slots.$inferInsert)[] = [];
@@ -98,33 +104,33 @@ export function seedDatabase(base: Date = new Date()) {
     gastro19.place = "Ambulatoriul Clinic Central";
     gastro19.doctor = "Dr. Radu Păun";
     gastro19.startsAt = iso(atHour(base, 19, 10, 30));
-    db.insert(schema.slots).values(slots).run();
+    await tx.insert(schema.slots).values(slots);
 
-    db.insert(schema.appState).values([
+    await tx.insert(schema.appState).values([
       { key: "clock_offset_days", value: "0" },
       { key: "demo_base", value: iso(base) },
-    ]).run();
+    ]);
   });
-  tx();
 }
 
 export type ResetResult = { ms: number; fhir: "ok" | "indisponibil" | string; patients: number; referrals: number };
 
 export async function resetDemo(): Promise<ResetResult> {
   const t0 = Date.now();
-  try { restoreTamper(); } catch { /* fără jurnal încă */ }
+  await ready;
+  try { await restoreTamper(); } catch { /* fără jurnal încă */ }
   stopAllSimulations(); // un reset în timpul unui apel simulat nu trebuie să lase timere orfane
-  seedDatabase(new Date());
-  runAlertTick({ silent: true });
+  await seedDatabase(new Date());
+  await runAlertTick({ silent: true });
   let fhir: ResetResult["fhir"] = "indisponibil";
-  if (await fhirAvailable()) {
+  if (!(process.env.VERCEL && !process.env.FHIR_BASE_URL) && (await fhirAvailable())) {
     try {
-      await fhirTransaction(buildSeedEntries());
+      await fhirTransaction(await buildSeedEntries());
       fhir = "ok";
     } catch (e) {
       fhir = (e as Error).message.slice(0, 300);
     }
   }
-  audit({ actor: "Sistem", role: "sistem", action: "demo.reset", purpose: "Resetare date demo (sintetice)", data: "Toate datele sintetice; jurnalul de audit NU se șterge" });
+  await audit({ actor: "Sistem", role: "sistem", action: "demo.reset", purpose: "Resetare date demo (sintetice)", data: "Toate datele sintetice; jurnalul de audit NU se șterge" });
   return { ms: Date.now() - t0, fhir, patients: PATIENTS.length, referrals: REFERRALS.length };
 }

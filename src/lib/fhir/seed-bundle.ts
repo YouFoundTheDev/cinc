@@ -101,13 +101,13 @@ export function derivedResourceUrls(referralId: string): string[] {
 }
 
 /** Toate resursele clinice ale demo-ului, ca intrări PUT idempotente. */
-export function buildSeedEntries() {
+export async function buildSeedEntries() {
   const entries: { method: "PUT" | "DELETE"; url: string; resource?: FhirResource }[] = [];
   const put = (resource: FhirResource) =>
     entries.push({ method: "PUT", url: `${resource.resourceType}/${resource.id}`, resource });
 
   // Ștergem întâi resursele derivate (apar doar după fluxul HL7), apoi rescriem totul.
-  const refs = db.select().from(schema.referrals).all();
+  const [refs, patients] = await Promise.all([db.select().from(schema.referrals), db.select().from(schema.patients)]);
   for (const r of refs) {
     if (r.status === "scrisoare_primita") continue; // acestea își păstrează DocumentReference
     for (const url of derivedResourceUrls(r.id)) entries.push({ method: "DELETE", url });
@@ -118,7 +118,7 @@ export function buildSeedEntries() {
     active: true, name: [{ family: "Dumitrescu", given: ["Mihaela"], prefix: ["Dr."] }],
     qualification: [{ code: { text: "Medic specialist medicină de familie" } }],
   });
-  for (const p of db.select().from(schema.patients).all()) {
+  for (const p of patients) {
     put(patientResource(p));
     for (const ms of medicationStatementResources(p)) put(ms);
   }

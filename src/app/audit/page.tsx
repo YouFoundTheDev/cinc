@@ -18,6 +18,6 @@ export default async function AuditPage() {
       </main>
     );
   }
-  audit({ actor: s.n, role: s.r, action: "audit.vizualizare", purpose: "Consultare jurnal de audit", data: "Intrări de audit (fără date clinice)" });
-  return <AuditView initial={listAudit(300)} />;
+  await audit({ actor: s.n, role: s.r, action: "audit.vizualizare", purpose: "Consultare jurnal de audit", data: "Intrări de audit (fără date clinice)" });
+  return <AuditView initial={await listAudit(300)} />;
 }

@@ -54,7 +54,7 @@ export function DemoControls() {
   }, []);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reîncarcăm starea demo la deschiderea panoului
-  useEffect(() => { if (open) refresh(); }, [open, refresh]);
+  useEffect(() => { if (open) void refresh(); }, [open, refresh]);
   useLiveEvents((e) => {
     if (e.kind === "demo.reset") setSteps([false, false, false, false]);
     if (e.kind === "circuit.closed") setSteps([true, true, true, true]);
@@ -68,7 +68,7 @@ export function DemoControls() {
       setNote(res.ok ? (doneNote ? doneNote(json) : "Gata.") : `Eroare: ${json.error ?? res.status}`);
     } catch (e) { setNote(`Eroare: ${(e as Error).message}`); }
     setBusy(null);
-    refresh();
+    void refresh();
   };
 
   return (
@@ -111,7 +111,7 @@ export function DemoControls() {
                       <span className={cn("flex-1 text-sm", steps[i] && "text-white/55 line-through")}>{label}</span>
                       {fn && (
                         <button type="button" disabled={!!busy || steps[i]} data-testid={`guided-${i + 1}`}
-                          onClick={async () => { setBusy(`g${i}`); try { await fn(); setSteps((s) => s.map((x, k) => (k === i ? true : x))); } finally { setBusy(null); refresh(); } }}
+                          onClick={async () => { setBusy(`g${i}`); try { await fn(); setSteps((s) => s.map((x, k) => (k === i ? true : x))); } finally { setBusy(null); void refresh(); } }}
                           className={cn("rounded-md px-2.5 py-1 text-xs font-semibold transition-colors disabled:opacity-40", next ? "bg-[#5FD0C4] text-ink hover:bg-[#7ADBD0]" : "bg-white/10 hover:bg-white/20")}>Execută</button>
                       )}
                     </div>

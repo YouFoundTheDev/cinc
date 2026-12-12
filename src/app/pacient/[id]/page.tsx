@@ -8,9 +8,9 @@ export const dynamic = "force-dynamic";
 
 export default async function PatientPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const data = getPatientFile(id);
+  const data = await getPatientFile(id);
   if (!data) notFound();
   const s = await getSession();
-  audit({ actor: s?.n ?? "necunoscut", role: s?.r ?? "necunoscut", action: "fisa.vizualizare", subject: id, purpose: "Consultare fișă pacient (trimiteri, istoric, medicație)", data: "Date de identificare, trimiteri, medicație, afecțiuni" });
+  await audit({ actor: s?.n ?? "necunoscut", role: s?.r ?? "necunoscut", action: "fisa.vizualizare", subject: id, purpose: "Consultare fișă pacient (trimiteri, istoric, medicație)", data: "Date de identificare, trimiteri, medicație, afecțiuni" });
   return <PatientFile initial={data} />;
 }

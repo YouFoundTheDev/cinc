@@ -3,6 +3,6 @@ import { getBoard } from "@/lib/referrals/queries";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
-  return NextResponse.json(getBoard(), { headers: { "Cache-Control": "no-store" } });
+export async function GET() {
+  return NextResponse.json(await getBoard(), { headers: { "Cache-Control": "no-store" } });
 }

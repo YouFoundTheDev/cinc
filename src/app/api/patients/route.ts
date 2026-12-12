@@ -12,11 +12,10 @@ export type PatientRow = {
 };
 
 /** Lista pacienților cu starea trimiterilor (fără CNP/telefon: acestea se văd doar în fișă, care e auditată). */
-export function listPatients(): PatientRow[] {
-  const board = getBoard();
-  const now = nowDemo();
+export async function listPatients(): Promise<PatientRow[]> {
+  const [board, now, patients] = await Promise.all([getBoard(), nowDemo(), db.select().from(schema.patients)]);
   const rank = { rosu: 0, galben: 1, none: 2, verde: 3 } as const;
-  return db.select().from(schema.patients).all().map((p) => {
+  return patients.map((p) => {
     const refs = board.items.filter((i) => i.patientId === p.id);
     const open = refs.filter((r) => ["emisa", "programata", "efectuata"].includes(r.status));
     const worst = [...refs].sort((a, b) => rank[a.alert.level] - rank[b.alert.level])[0]?.alert.level ?? "none";
@@ -28,6 +27,6 @@ export function listPatients(): PatientRow[] {
   }).sort((a, b) => rank[a.level] - rank[b.level] || a.name.localeCompare(b.name, "ro"));
 }
 
-export function GET() {
-  return NextResponse.json({ patients: listPatients() }, { headers: { "Cache-Control": "no-store" } });
+export async function GET() {
+  return NextResponse.json({ patients: await listPatients() }, { headers: { "Cache-Control": "no-store" } });
 }

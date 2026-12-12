@@ -8,10 +8,10 @@ export const dynamic = "force-dynamic";
 /** Sesiune pentru fallback-ul din browser: URL semnat + variabilele dinamice (aceleași ca la telefon). */
 export async function GET(_: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const call = getCall(id);
+  const call = await getCall(id);
   if (!call) return NextResponse.json({ error: "Apel inexistent" }, { status: 404 });
   if (!elevenLabsConfigured()) return NextResponse.json({ error: "Lipsesc cheile ElevenLabs" }, { status: 503 });
-  const c = getCallContext(call.referralId)!;
+  const c = (await getCallContext(call.referralId))!;
   try {
     return NextResponse.json({ signedUrl: await getBrowserSignedUrl(), dynamicVariables: buildDynamicVariables(c) });
   } catch (e) {
