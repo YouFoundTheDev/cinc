@@ -3,7 +3,7 @@ import { DDL } from "./ddl";
 import * as schema from "./schema";
 
 /**
- * Postgres. Cu `DATABASE_URL` (Supabase, prin pooler în modul SESIUNE, portul 5432 — modul tranzacție/6543 blochează interogările paralele ale postgres-js) → postgres-js; fără → PGlite (Postgres în proces, în `data/pglite`,
+ * Postgres. Cu `DATABASE_URL` (Supabase, prin pooler în modul tranzacție, portul 6543) → node-postgres (`pg`); fără → PGlite (Postgres în proces, în `data/pglite`,
  * sau în memorie cu `PGLITE_DIR=memory://` — folosit de teste). Tot codul vorbește cu `db` (drizzle pg), asincron.
  */
 export type DB = PgDatabase<PgQueryResultHKT, typeof schema>;
@@ -14,13 +14,14 @@ const g = globalThis as unknown as { __cincPg?: Holder };
 function create(): Holder {
   const url = process.env.DATABASE_URL;
   if (url) {
+    // node-postgres: singurul driver testat stabil prin pooler-ul Supabase în modul tranzacție (6543) — postgres-js se bloca la interogări paralele.
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const pgMod = require("postgres") as { default?: typeof import("postgres").default } & typeof import("postgres").default;
-    const postgres = (pgMod.default ?? pgMod) as typeof import("postgres").default;
+    const { Pool } = require("pg") as typeof import("pg");
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { drizzle } = require("drizzle-orm/postgres-js") as typeof import("drizzle-orm/postgres-js");
-    const client = postgres(url, { prepare: false, max: Number(process.env.DB_POOL_MAX ?? 3), idle_timeout: 20, connect_timeout: 10 });
-    return { db: drizzle(client, { schema }) as unknown as DB, ready: Promise.resolve() };
+    const { drizzle } = require("drizzle-orm/node-postgres") as typeof import("drizzle-orm/node-postgres");
+    const pool = new Pool({ connectionString: url, max: Number(process.env.DB_POOL_MAX ?? 3), idleTimeoutMillis: 10_000, connectionTimeoutMillis: 10_000, ssl: { rejectUnauthorized: false } });
+    pool.on("error", (e) => console.warn("[db] conexiune pierdută:", e.message));
+    return { db: drizzle(pool, { schema }) as unknown as DB, ready: Promise.resolve() };
   }
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { PGlite } = require("@electric-sql/pglite") as typeof import("@electric-sql/pglite");
