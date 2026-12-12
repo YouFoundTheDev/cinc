@@ -1,17 +1,19 @@
 "use client";
 import Link from "next/link";
-import { ArrowLeft, MapPin, Phone, Pill, Stethoscope } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, MapPin, NotebookPen, Phone, Pill, Plus, Stethoscope } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLiveData } from "@/lib/use-live";
 import type { PatientFileData } from "@/lib/referrals/queries";
 import { fmtDate } from "@/lib/format";
 import { AppHeader } from "./app-header";
 import { AlertBadge, PriorityChip } from "./alert-badge";
-import { CallButton } from "./call-button";
+import { CallButton, SmsButton } from "./call-button";
 import { LoopMark } from "./loop-mark";
 import { StageRing } from "./stage-ring";
 import { STAGES, STATUS_LABEL } from "./stages";
 import { Timeline } from "./timeline";
+import { NewReferralDialog } from "./new-referral-dialog";
 
 function Stepper({ status }: { status: string }) {
   const idx = STAGES.findIndex((s) => s.key === status);
@@ -38,6 +40,15 @@ export function PatientFile({ initial }: { initial: PatientFileData }) {
     filter: (e) => !e.patientId || e.patientId === initial.patient.id,
   });
   const { patient: p } = data;
+  const [newOpen, setNewOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [noteBusy, setNoteBusy] = useState(false);
+  const addNote = async () => {
+    if (note.trim().length < 2) return;
+    setNoteBusy(true);
+    await fetch(`/api/patients/${p.id}/notes`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: note, referralId: refs[0]?.id }) });
+    setNote(""); setNoteBusy(false);
+  };
   const refs = [...data.referrals].sort((a, b) => Number(["scrisoare_primita", "expirata", "blocata"].includes(a.status)) - Number(["scrisoare_primita", "expirata", "blocata"].includes(b.status)));
 
   return (
@@ -53,7 +64,8 @@ export function PatientFile({ initial }: { initial: PatientFileData }) {
               <p className="mt-2 text-white/65">{p.age} ani · {p.sex === "F" ? "femeie" : "bărbat"} · {p.city}</p>
             </div>
           </div>
-          <div className="flex items-center gap-2 text-sm text-white/70">
+          <div className="flex items-center gap-4 text-sm text-white/70">
+            <button type="button" onClick={() => setNewOpen(true)} data-testid="new-referral" className="inline-flex items-center gap-2 rounded-xl bg-[#5FD0C4] px-4 py-2.5 font-semibold text-ink hover:bg-[#7ADBD0]"><Plus className="size-4" aria-hidden />Trimitere nouă</button>
             <span className="font-mono text-white/85" data-testid="cnp">{p.cnp}</span>
             <span className="rounded bg-[#F5C451] px-1.5 py-0.5 text-[0.7rem] font-bold text-[#3D2A00]" title="CNP sintetic cu cifră de control invalidă intenționat">SINTETIC</span>
           </div>
@@ -75,7 +87,7 @@ export function PatientFile({ initial }: { initial: PatientFileData }) {
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     <AlertBadge item={r} />
-                    {(r.status === "emisa" || r.status === "programata") && <CallButton referralId={r.id} urgent={r.alert.level === "rosu"} />}
+                    {(r.status === "emisa" || r.status === "programata") && <div className="flex gap-2"><SmsButton referralId={r.id} /><CallButton referralId={r.id} urgent={r.alert.level === "rosu"} /></div>}
                   </div>
                 </header>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-y border-border py-3">
@@ -101,6 +113,11 @@ export function PatientFile({ initial }: { initial: PatientFileData }) {
                 <div className="flex items-center gap-2 text-ink/80"><MapPin className="size-4 text-muted-foreground" aria-hidden />{p.city}</div>
               </dl>
             </div>
+            <div className="rounded-2xl border border-border bg-hartie p-5" data-testid="notes-card">
+              <h3 className="mb-2 flex items-center gap-2 font-semibold text-ink"><NotebookPen className="size-4 text-bucla" aria-hidden />Notă pentru fișă</h3>
+              <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={800} placeholder="ex. Pacienta a sunat la cabinet, vine luni cu analizele." data-testid="note-input" className="w-full resize-none rounded-lg border border-input bg-background px-3 py-2 text-[0.92rem] outline-none focus-visible:ring-2 focus-visible:ring-ring" />
+              <button type="button" onClick={addNote} disabled={noteBusy || note.trim().length < 2} data-testid="note-save" className="mt-2 rounded-lg bg-ink px-3.5 py-2 text-sm font-semibold text-white hover:bg-ink/90 disabled:opacity-50">Adaugă în istoric</button>
+            </div>
             <div className="rounded-2xl border border-border bg-hartie p-5">
               <h3 className="mb-2 flex items-center gap-2 font-semibold text-ink"><Stethoscope className="size-4 text-bucla" aria-hidden />Afecțiuni cunoscute</h3>
               {p.conditions.length ? <ul className="list-inside list-disc text-[0.9rem] text-ink/80">{p.conditions.map((c) => <li key={c}>{c}</li>)}</ul> : <p className="text-sm text-muted-foreground">Fără afecțiuni cronice înregistrate.</p>}
@@ -114,6 +131,7 @@ export function PatientFile({ initial }: { initial: PatientFileData }) {
           </aside>
         </div>
       </div>
+      <NewReferralDialog open={newOpen} onClose={() => setNewOpen(false)} defaultPatientId={p.id} />
     </div>
   );
 }
