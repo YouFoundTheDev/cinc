@@ -22,7 +22,7 @@ async function main() {
     onAgentToolResponse: (e: unknown) => { lastAgentAt = Date.now(); console.log("   ↳", JSON.stringify(e).slice(0, 260)); },
     onError: (m: string) => console.log("   ! eroare:", m),
   } as never) as unknown as Promise<Session>);
-  const settle = async () => { await sleep(1500); while (Date.now() - lastAgentAt < 4500) await sleep(500); };
+  const settle = async () => { await sleep(1500); while (Date.now() - lastAgentAt < Number(process.env.SETTLE_MS ?? 4500)) await sleep(500); };
   await settle();
   for (const l of lines) { conv.sendUserMessage(l); lastAgentAt = Date.now(); await settle(); }
   await conv.endSession();

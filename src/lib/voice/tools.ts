@@ -147,7 +147,7 @@ export async function detaliiTrimitere(input: ToolInput): Promise<ToolResult> {
     stare: r.status === "programata" ? "programată" : r.status === "emisa" ? "neprogramată încă" : r.status,
     programare: r.scheduledAt ? `${fmtLong(r.scheduledAt)}, ora ${fmtTime(r.scheduledAt)}, la ${r.scheduledPlace}` : null,
     bariera_notata: r.barrier ?? null,
-    acte_necesare: ["biletul de trimitere", "buletinul", "dovada de asigurat", "analize sau scrisori medicale anterioare, dacă există"],
+    acte_necesare: ["biletul de trimitere", "buletinul", "cardul de sănătate", "analize sau scrisori medicale anterioare, dacă există"],
     mesaj: "Spune pacientului doar ce e relevant pentru întrebarea lui.",
   };
 }

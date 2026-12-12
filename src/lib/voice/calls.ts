@@ -7,6 +7,7 @@ import { background, sleep } from "./background";
 import { buildDynamicVariables, getCallContext, realContactAllowed } from "./context";
 import { elevenLabsConfigured, fetchConversation, phoneConfigured, placeOutboundCall, type RemoteConversation } from "./elevenlabs";
 import { audit } from "../audit";
+import { RECOVERABLE, extractLeakedCalls, type LeakedCall } from "./recover";
 import { sendPatientSms } from "./sms";
 import { startSimulation, stopSimulation, type Scenario } from "./simulated";
 
@@ -111,7 +112,7 @@ export async function finishCall(id: string, r: { summary?: string; outcome?: st
     return;
   }
   stopSimulation(id);
-  const transcript = r.transcript?.length ? r.transcript : c.transcript ?? [];
+  const { lines: transcript, leaked } = extractLeakedCalls(r.transcript?.length ? r.transcript : c.transcript ?? []);
   const noAnswer = r.noAnswer ?? !transcript.some((l) => l.role === "pacient");
   // „revendicare” atomică: dacă webhook-ul și interogarea încheie simultan, doar unul trece de acest UPDATE
   const [done] = await db.update(schema.calls).set({
@@ -119,6 +120,7 @@ export async function finishCall(id: string, r: { summary?: string; outcome?: st
     transcript, summary: r.summary ?? c.summary, outcome: r.outcome ?? c.outcome,
   }).where(and(eq(schema.calls.id, id), inArray(schema.calls.status, [...OPEN]))).returning();
   if (!done) return;
+  await recoverLeakedCalls(c.referralId, c.patientId, c.conversationId, leaked);
   await notify(done);
   await addEvent({
     referralId: c.referralId, patientId: c.patientId, type: "apel_incheiat", actor: "Agent AI",
@@ -129,6 +131,22 @@ export async function finishCall(id: string, r: { summary?: string; outcome?: st
   if (noAnswer) await sendPatientSms(c.referralId, "Pacientul nu a răspuns la apel");
 }
 
+/** Efectul apelărilor de unelte scrise de model ca text (vezi recover.ts): doar pentru uneltele sigure; restul se semnalează. */
+async function recoverLeakedCalls(referralId: string, patientId: string, conversationId: string | null, leaked: LeakedCall[]) {
+  if (!leaked.length) return;
+  const { TOOLS } = await import("./tools"); // import dinamic: tools ↔ calls se importă reciproc
+  for (const l of leaked) {
+    try {
+      if (RECOVERABLE.includes(l.name) && TOOLS[l.name]) {
+        await TOOLS[l.name]({ ...l.args, referral_id: referralId, conversation_id: conversationId ?? undefined } as never);
+        await addEvent({ referralId, patientId, type: "nota", actor: "Sistem", title: "Notă recuperată din convorbire", detail: `Agentul a scris apelarea „${l.name}” ca text în loc să o execute; am înregistrat-o noi.`, payload: { tool: l.name, args: l.args } });
+      } else {
+        await addEvent({ referralId, patientId, type: "nota", actor: "Sistem", title: "De verificat: unealtă neexecutată", detail: `Agentul a încercat „${l.name}”, dar unealta nu a rulat. Verificați manual (${JSON.stringify(l.args).slice(0, 200)}).`, payload: { tool: l.name, args: l.args } });
+      }
+    } catch (e) { console.warn("[voice] recuperare eșuată:", (e as Error).message); }
+  }
+}
+
 /** O singură interogare ElevenLabs pentru un apel telefonic: transcript „aproape live” + final. Întoarce true dacă apelul s-a încheiat. */
 export async function refreshFromRemote(callId: string): Promise<boolean> {
   const c = await getCall(callId);
@@ -136,7 +154,8 @@ export async function refreshFromRemote(callId: string): Promise<boolean> {
   if (!c.conversationId) return false;
   const rc: RemoteConversation = await fetchConversation(c.conversationId);
   if (rc.status === "in-progress" && c.status === "initiat") await updateCall(callId, { status: "in_curs" });
-  if (rc.transcript.length && rc.transcript.length !== (c.transcript?.length ?? 0)) await updateCall(callId, { transcript: rc.transcript });
+  const shown = extractLeakedCalls(rc.transcript).lines;
+  if (shown.length && JSON.stringify(shown) !== JSON.stringify(c.transcript ?? [])) await updateCall(callId, { transcript: shown });
   if (rc.status === "done") { await finishCall(callId, { summary: rc.summary, transcript: rc.transcript, outcome: rc.success }); return true; }
   if (rc.status === "failed") { await finishCall(callId, { transcript: rc.transcript, noAnswer: true, outcome: "failed" }); return true; }
   return false;

@@ -149,3 +149,24 @@ describe("Inbox pentru medic", () => {
     await expect(resolveInboxItem(999999, { name: "x", role: "medic" })).rejects.toThrow();
   });
 });
+
+describe("plasă de siguranță: apelare scrisă ca text de model", () => {
+  it("finishCall înregistrează întrebarea și curăță transcriptul", async () => {
+    const { db, schema } = await import("@/lib/db");
+    const { finishCall, getCall } = await import("@/lib/voice/calls");
+    const { getPatientFile } = await import("@/lib/referrals/queries");
+    await db.insert(schema.calls).values({ id: "c-leak", referralId: "r-003", patientId: (await db.select().from(schema.referrals)).find((r) => r.id === "r-003")!.patientId, mode: "telefon", status: "in_curs", conversationId: "conv_leak", startedAt: new Date().toISOString() });
+    await finishCall("c-leak", { transcript: [
+      { role: "pacient", text: "Mă mai dau cu crema?" },
+      { role: "agent", text: "<call:default_api:noteaza_intrebare{intrebare:Pacientul întreabă dacă mai folosește crema.,urgenta:normala}" },
+      { role: "agent", text: "Am notat întrebarea." },
+    ] });
+    const c = (await getCall("c-leak"))!;
+    expect(c.status).toBe("incheiat");
+    expect(c.transcript!.some((l) => l.text.includes("<call:"))).toBe(false);
+    const pid = c.patientId;
+    const ev = (await getPatientFile(pid))!.referrals.flatMap((r) => r.events);
+    expect(ev.some((e) => e.type === "intrebare" && (e.detail ?? "").includes("crema"))).toBe(true);
+    expect(ev.some((e) => e.title === "Notă recuperată din convorbire")).toBe(true);
+  });
+});
