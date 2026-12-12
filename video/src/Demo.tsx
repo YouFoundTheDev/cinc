@@ -120,10 +120,14 @@ const Rosu: React.FC = () => {
 
 // ─────────────── 4. Apelul AI ───────────────
 const Apel: React.FC = () => {
-  const kf: Kf[] = [{ t: 0, cx: 640, cy: 600, s: 1.25 }, { t: 1.6, cx: 1500, cy: 560, s: 1.5 }, { t: 13, cx: 1500, cy: 560, s: 1.5 }];
+  // ancore: apăsarea butonului (clip 3,13 s) ↔ ~1,3 s în scenă; programarea făcută de agent (clip 18,1 s) ↔ „îi găsește un loc” + ~1,2 s
+  const tProg = scenes[3].chunks[3].start + LEAD + 1.2;
+  const rate = (18.1 - 3.13) / (tProg - 1.3);
+  const from = 3.13 - 1.3 * rate;
+  const kf: Kf[] = [{ t: 0, cx: 640, cy: 600, s: 1.25 }, { t: 1.6, cx: 1500, cy: 560, s: 1.5 }, { t: 14, cx: 1500, cy: 560, s: 1.5 }];
   return (
     <>
-      <ZoomBox kf={kf}><Clip name="c3-apel" from={0.95} rate={1.68} /></ZoomBox>
+      <ZoomBox kf={kf}><Clip name="c3-apel" from={Math.max(0, from)} rate={rate} /></ZoomBox>
       <Vignette />
     </>
   );

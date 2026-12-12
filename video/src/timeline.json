@@ -2,178 +2,168 @@
   {
     "id": "s1-problema",
     "file": "audio/s1-problema.mp3",
-    "duration": 12.669388,
+    "duration": 12.486531,
     "chunks": [
       {
         "show": "Din 2027, biletele de trimitere devin electronice.",
         "start": 0,
-        "end": 4.772
+        "end": 4.4642857142857135
       },
       {
-        "show": "Dar electronic nu înseamnă și urmărit.",
-        "start": 4.876,
-        "end": 6.699
+        "show": "Dar electronic nu înseamnă și urmărit:",
+        "start": 4.714285714285714,
+        "end": 7.142857142857142
       },
       {
-        "show": "Medicul de familie nu află dacă pacientul a ajuns la specialist, nici dacă s-a întors scrisoarea medicală.",
-        "start": 6.896,
-        "end": 12.632
+        "show": "medicul nu află dacă pacientul a ajuns la specialist, nici dacă s-a întors scrisoarea.",
+        "start": 7.571428571428571,
+        "end": 12.428571428571427
       }
     ]
   },
   {
     "id": "s2-solutia",
     "file": "audio/s2-solutia.mp3",
-    "duration": 9.613061,
+    "duration": 9.534694,
     "chunks": [
       {
-        "show": "Aplicația CINC închide circuitul, de la biletul de trimitere până la scrisoarea medicală.",
+        "show": "Aplicația CINC închide circuitul, de la biletul de trimitere până la scrisoarea medicală,",
         "start": 0,
-        "end": 4.435
-      },
-      {
-        "show": "Fiecare trimitere devine un punct pe buclă,",
-        "start": 4.656,
-        "end": 6.989
+        "end": 5.999999999999999
       },
       {
         "show": "iar medicul vede imediat unde trebuie să acționeze.",
-        "start": 7.187,
-        "end": 9.567
+        "start": 6.107142857142857,
+        "end": 9.5
       }
     ]
   },
   {
     "id": "s3-rosu",
     "file": "audio/s3-rosu.mp3",
-    "duration": 9.743673,
+    "duration": 11.258776,
     "chunks": [
       {
-        "show": "Doamna Ionescu, 64 de ani, are un test FIT pozitiv.",
+        "show": "Doamna Ionescu, 64 de ani, are un test FIT pozitiv,",
         "start": 0,
-        "end": 3.239
+        "end": 4.285714285714286
       },
       {
-        "show": "Trimiterea ei urgentă, la gastroenterologie, nu are programare nici după 14 zile.",
-        "start": 3.379,
-        "end": 8.046
+        "show": "iar trimiterea ei urgentă nu are programare după 14 zile.",
+        "start": 4.392857142857142,
+        "end": 8.928571428571427
       },
       {
         "show": "Aplicația o marchează roșu.",
-        "start": 8.208,
-        "end": 9.706
+        "start": 9,
+        "end": 11.214285714285714
       }
     ]
   },
   {
     "id": "s4-apel",
     "file": "audio/s4-apel.mp3",
-    "duration": 11.781224,
+    "duration": 14.759184,
     "chunks": [
       {
-        "show": "Cu un singur clic, un agent vocal AI o sună pe pacientă.",
+        "show": "Cu un clic, un agent vocal AI o sună pe pacientă.",
         "start": 0,
-        "end": 3.251
+        "end": 4.035714285714285
       },
       {
-        "show": "Se prezintă ca asistent AI și nu dă niciodată sfaturi medicale.",
-        "start": 3.274,
-        "end": 6.397
+        "show": "Se prezintă ca asistent AI și nu dă sfaturi medicale.",
+        "start": 4.07142857142857,
+        "end": 8.07142857142857
       },
       {
-        "show": "Doamna spune că a primit loc abia peste trei luni,",
-        "start": 6.432,
-        "end": 8.649
+        "show": "Doamna are loc abia peste trei luni,",
+        "start": 8.14285714285714,
+        "end": 10.535714285714285
       },
       {
-        "show": "așa că agentul îi găsește un loc în 5 zile și o programează.",
-        "start": 8.789,
-        "end": 11.75
+        "show": "așa că agentul îi găsește unul în 5 zile și o programează.",
+        "start": 10.571428571428571,
+        "end": 14.785714285714283
       }
     ]
   },
   {
     "id": "s5-programata",
     "file": "audio/s5-programata.mp3",
-    "duration": 4.545306,
+    "duration": 3.970612,
     "chunks": [
       {
-        "show": "Panoul se actualizează live.",
+        "show": "Panoul se actualizează live:",
         "start": 0,
-        "end": 1.474
+        "end": 2.142857142857143
       },
       {
-        "show": "Trimiterea este programată și rămâne în urmărire.",
-        "start": 1.521,
-        "end": 4.505
+        "show": "trimiterea este programată.",
+        "start": 2.214285714285714,
+        "end": 3.9285714285714284
       }
     ]
   },
   {
     "id": "s6-hl7",
     "file": "audio/s6-hl7.mp3",
-    "duration": 10.710204,
+    "duration": 12.90449,
     "chunks": [
       {
         "show": "După consult, spitalul trimite mesajul HL7.",
         "start": 0,
-        "end": 4.052
+        "end": 4.357142857142857
       },
       {
         "show": "Sistemul îl transformă în resurse FHIR",
-        "start": 4.156,
-        "end": 6.13
+        "start": 4.428571428571428,
+        "end": 6.928571428571428
       },
       {
-        "show": "și pregătește un rezumat: ce diagnostic nou a apărut și ce medicamente s-au schimbat.",
-        "start": 6.2,
-        "end": 10.681
+        "show": "și pregătește rezumatul: ce diagnostic nou a apărut și ce medicamente s-au schimbat.",
+        "start": 7.2142857142857135,
+        "end": 12.857142857142856
       }
     ]
   },
   {
     "id": "s7-validare",
     "file": "audio/s7-validare.mp3",
-    "duration": 6.269388,
+    "duration": 5.041633,
     "chunks": [
       {
-        "show": "Medicul validează, iar circuitul se închide:",
+        "show": "Medicul validează, iar circuitul se închide,",
         "start": 0,
-        "end": 2.426
+        "end": 3.142857142857143
       },
       {
-        "show": "de la bilet până la scrisoare, în 21 de zile.",
-        "start": 2.682,
-        "end": 6.223
+        "show": "în 21 de zile.",
+        "start": 3.214285714285714,
+        "end": 4.999999999999999
       }
     ]
   },
   {
     "id": "s8-audit",
     "file": "audio/s8-audit.mp3",
-    "duration": 5.32898,
+    "duration": 3.970612,
     "chunks": [
       {
-        "show": "Totul rămâne într-un jurnal de audit,",
+        "show": "Totul rămâne într-un jurnal de audit, legat prin hash.",
         "start": 0,
-        "end": 1.962
-      },
-      {
-        "show": "legat prin hash, ca să nu poată fi modificat pe ascuns.",
-        "start": 2.067,
-        "end": 5.294
+        "end": 3.9285714285714284
       }
     ]
   },
   {
     "id": "s9-final",
     "file": "audio/s9-final.mp3",
-    "duration": 2.821224,
+    "duration": 3.604898,
     "chunks": [
       {
         "show": "CINC. Circuit închis pentru fiecare trimitere.",
         "start": 0,
-        "end": 2.786
+        "end": 3.642857142857143
       }
     ]
   }

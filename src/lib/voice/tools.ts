@@ -127,9 +127,64 @@ export function escaladeazaLaMedic(input: ToolInput): ToolResult {
   return { succes: true, mesaj: "Medicul a fost anunțat imediat. Spune pacientului că medicul îl va contacta și că, dacă este o urgență, trebuie să sune la 112. Nu da sfaturi medicale." };
 }
 
+export function detaliiTrimitere(input: ToolInput): ToolResult {
+  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+  if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
+  const r = ctx.referral;
+  const now = nowDemo();
+  const zileRamase = Math.max(0, Math.ceil(diffDays(r.expiresAt, now)));
+  touchCall(r.id, input.conversation_id);
+  return {
+    succes: true,
+    specialitate: r.specialty,
+    prioritate: r.priority === "normala" ? "normală" : r.priority === "urgenta" ? "urgentă" : "oncologică",
+    emisa_la: fmtLong(r.issuedAt),
+    valabila_pana_la: fmtLong(r.expiresAt),
+    zile_ramase: zileRamase,
+    stare: r.status === "programata" ? "programată" : r.status === "emisa" ? "neprogramată încă" : r.status,
+    programare: r.scheduledAt ? `${fmtLong(r.scheduledAt)}, ora ${fmtTime(r.scheduledAt)}, la ${r.scheduledPlace}` : null,
+    bariera_notata: r.barrier ?? null,
+    acte_necesare: ["biletul de trimitere", "buletinul", "dovada de asigurat", "analize sau scrisori medicale anterioare, dacă există"],
+    mesaj: "Spune pacientului doar ce e relevant pentru întrebarea lui.",
+  };
+}
+
+export function noteazaIntrebare(input: ToolInput): ToolResult {
+  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+  if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
+  const intrebare = String(input.intrebare ?? "").slice(0, 600) || "Pacientul a cerut să fie contactat de cabinet.";
+  const urgenta = String(input.urgenta ?? "normala") === "astazi" ? "astazi" : "normala";
+  touchCall(ctx.referral.id, input.conversation_id);
+  addEvent({
+    referralId: ctx.referral.id, patientId: ctx.patient.id, type: "intrebare", actor: "Agent AI",
+    title: urgenta === "astazi" ? "Întrebare de la pacient — de revenit AZI" : "Întrebare de la pacient pentru cabinet",
+    detail: intrebare, payload: { urgenta },
+  });
+  publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, question: true } });
+  audit({ actor: "Agent AI", role: "agent", action: "intrebare.agent", subject: ctx.patient.id, purpose: "Întrebare a pacientului predată cabinetului (fără răspuns medical din partea agentului)", data: "Întrebare (text liber)" });
+  return { succes: true, mesaj: "Am notat întrebarea; cabinetul îl va contacta pe pacient. Spune-i asta și revino la trimitere." };
+}
+
+export function solicitaReapelare(input: ToolInput): ToolResult {
+  const ctx = input.referral_id ? getCallContext(input.referral_id) : null;
+  if (!ctx) return { succes: false, mesaj: "Nu am găsit trimiterea." };
+  const interval = String(input.interval ?? "").slice(0, 200) || "la un moment mai potrivit";
+  touchCall(ctx.referral.id, input.conversation_id);
+  addEvent({
+    referralId: ctx.referral.id, patientId: ctx.patient.id, type: "reapelare", actor: "Agent AI",
+    title: "Pacientul cere să fie sunat înapoi", detail: `Interval dorit: ${interval}`, payload: { interval },
+  });
+  publish({ kind: "referral.changed", referralId: ctx.referral.id, patientId: ctx.patient.id, data: { from: ctx.referral.status, to: ctx.referral.status, callback: true } });
+  audit({ actor: "Agent AI", role: "agent", action: "reapelare.agent", subject: ctx.patient.id, purpose: "Cerere de reapelare a pacientului", data: `Interval: ${interval}` });
+  return { succes: true, mesaj: `Am notat că vrea să fie sunat: ${interval}. Confirmă-i și încheie politicos.` };
+}
+
 export const TOOLS: Record<string, (i: ToolInput) => ToolResult> = {
   cauta_locuri_disponibile: cautaLocuriDisponibile,
   programeaza,
   noteaza_bariera: noteazaBariera,
   escaladeaza_la_medic: escaladeazaLaMedic,
+  detalii_trimitere: detaliiTrimitere,
+  noteaza_intrebare: noteazaIntrebare,
+  solicita_reapelare: solicitaReapelare,
 };

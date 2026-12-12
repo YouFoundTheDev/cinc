@@ -112,3 +112,20 @@ describe("siguranță: apeluri reale doar către numărul demo", () => {
     process.env.ELEVENLABS_API_KEY = ""; delete process.env.ELEVENLABS_AGENT_ID; delete process.env.ELEVENLABS_AGENT_PHONE_NUMBER_ID;
   });
 });
+
+describe("unelte noi ale agentului (întrebări, reapelare, detalii)", () => {
+  it("detalii_trimitere întoarce date exacte; noteaza_intrebare și solicita_reapelare apar în timeline", async () => {
+    const { TOOLS } = await import("@/lib/voice/tools");
+    const { getPatientFile } = await import("@/lib/referrals/queries");
+    const d = TOOLS.detalii_trimitere({ referral_id: "r-001" }) as { succes: boolean; specialitate: string; zile_ramase: number; acte_necesare: string[] };
+    expect(d.succes).toBe(true);
+    expect(d.specialitate).toBe("Gastroenterologie");
+    expect(d.zile_ramase).toBeGreaterThan(0);
+    expect(d.acte_necesare.length).toBeGreaterThan(2);
+    expect(TOOLS.noteaza_intrebare({ referral_id: "r-001", intrebare: "Cât costă consultul?", urgenta: "astazi" }).succes).toBe(true);
+    expect(TOOLS.solicita_reapelare({ referral_id: "r-001", interval: "mâine după-amiază" }).succes).toBe(true);
+    const ev = getPatientFile("p-001")!.referrals[0].events;
+    expect(ev.some((e) => e.type === "intrebare" && e.title.includes("AZI"))).toBe(true);
+    expect(ev.some((e) => e.type === "reapelare" && (e.detail ?? "").includes("mâine"))).toBe(true);
+  });
+});
