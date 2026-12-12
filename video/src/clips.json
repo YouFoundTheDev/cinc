@@ -1,54 +1,79 @@
 [
   {
     "name": "c1-panou",
-    "seconds": 7.442,
+    "seconds": 7.852,
     "marks": {}
   },
   {
     "name": "c2-rosu",
-    "seconds": 9.025,
+    "seconds": 9.173,
     "marks": {
-      "clock": 2.511
+      "clock": 2.587
     }
   },
   {
     "name": "c3-apel",
-    "seconds": 26.552,
+    "seconds": 19.738,
     "marks": {
-      "click": 3.079,
-      "end": 24.038
+      "click": 3.326,
+      "ev1": 8.795,
+      "ev2": 10.239,
+      "ev3": 13.432,
+      "tr1": 3.337,
+      "tr2": 5.494,
+      "tr3": 6.343999999999999,
+      "tr4": 8.029,
+      "tr5": 9.38,
+      "tr6": 11.279,
+      "tr7": 12.714,
+      "tr8": 14.211,
+      "end": 17.236
     }
   },
   {
     "name": "c4-programata",
-    "seconds": 7.755,
+    "seconds": 7.998,
     "marks": {}
   },
   {
     "name": "c5-hl7",
-    "seconds": 10.207,
+    "seconds": 10.478,
     "marks": {
-      "med0": 2.371,
-      "med1": 4.364,
-      "med2": 6.327,
-      "doc": 8.295
+      "med0": 2.561,
+      "med1": 4.633,
+      "med2": 6.603,
+      "doc": 8.569
     }
   },
   {
     "name": "c6-validare",
-    "seconds": 16.354,
+    "seconds": 16.849,
     "marks": {
-      "review": 2.854,
-      "validate": 8.312,
-      "closed": 8.55,
-      "dashboard": 13.152
+      "review": 3.079,
+      "validate": 8.558,
+      "closed": 9.041,
+      "dashboard": 13.649
     }
   },
   {
     "name": "c7-audit",
-    "seconds": 7.685,
+    "seconds": 7.836,
     "marks": {
-      "verify": 3.335
+      "verify": 3.467
+    }
+  },
+  {
+    "name": "c8-inbox",
+    "seconds": 7.582,
+    "marks": {
+      "click": 3.701
+    }
+  },
+  {
+    "name": "c9-raport",
+    "seconds": 6.459,
+    "marks": {
+      "scroll": 3.647
     }
   }
 ]
