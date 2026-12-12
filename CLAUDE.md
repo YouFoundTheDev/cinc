@@ -109,6 +109,12 @@ Panou · Trimiteri (filtre + „Trimitere nouă”) · Pacienți · Apeluri (ist
 - Agentul are 7 unelte: `cauta_locuri_disponibile`, `programeaza`, `noteaza_bariera`, `escaladeaza_la_medic`, `detalii_trimitere`, `noteaza_intrebare`, `solicita_reapelare`. Test în mod text, fără telefon: `pnpm tsx scripts/agent-chat.ts "replică" …`.
 - Tunel: `pnpm tunnel` (pornește + actualizează agentul), `pnpm tunnel:watch` (îl repornește automat dacă pică). Verificare completă: ecranul **Sistem**.
 
+## Vercel și GitHub
+
+- Cod: repo **privat** `github.com/YouFoundTheDev/cinc` (istoricul a fost curățat de numărul real de telefon). Vercel: proiectul `cinc` în scope-ul personal, legat de repo (push pe `main` → deploy). Adresă: `https://cinc-neon.vercel.app` (login ca local, parole de dezvoltare).
+- **Doar variantă de arătat, nu pentru prezentare:** `vercel-build` (`scripts/vercel-seed.ts`) creează `data/seed.db` la build; la prima cerere se copiază în `/tmp/cinc.db` (starea se pierde la rece / diferă între instanțe). Fără HAPI, fără tunel, fără chei ElevenLabs/Twilio/OpenRouter pe Vercel (apelul e mereu simulat, nu poate suna pe nimeni). Doar `SESSION_SECRET` e setat. Demo-ul live rămâne local (`pnpm build && pnpm start`).
+- Layout responsive: sub 1600 px lățime (laptop 13") header/hero/carduri sunt compacte, banda „Ieșite din circuit” se închide singură sub 900 px înălțime; la ≥1600 px designul 1920×1080 rămâne neschimbat.
+
 ## Videoclip demo (Remotion, `video/`)
 
 - 1920×1080, 30 fps, ~88 s, în română: `video/out/cinc-demo.mp4`. Proiect Remotion separat (`npm`, nu pnpm); detalii în `video/README.md`.
