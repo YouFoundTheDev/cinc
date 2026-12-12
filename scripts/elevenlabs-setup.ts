@@ -66,6 +66,8 @@ async function main() {
       tts: { voiceId: process.env.ELEVENLABS_VOICE_ID ?? "3HlY0mcOyFbkSbYQHDGZ", modelId: "eleven_v4_turbo", stability: 0.45, similarityBoost: 0.8 },
       turn: { turnEagerness: "patient" },
     },
+    // rezumatul/analiza convorbirii în română (altfel limba e dedusă din conversație și poate ieși engleză)
+    platformSettings: { summaryLanguage: "ro" },
   } as const;
   const agentId = process.env.ELEVENLABS_AGENT_ID;
   if (agentId) {
