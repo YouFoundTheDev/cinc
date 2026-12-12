@@ -99,8 +99,10 @@ const Solutia: React.FC = () => {
 // ─────────────── 3. Alerta roșie ───────────────
 const Rosu: React.FC = () => {
   const { fps } = useVideoConfig();
-  const holdFrames = Math.round((scenes[2].chunks[2].start + LEAD - 0.5) * fps); // roșul apare chiar înainte de „CINC o marchează roșu”
-  const kf: Kf[] = [{ t: 0, cx: 960, cy: 540, s: 1.0 }, { t: 3.2, cx: 330, cy: 700, s: 1.55 }, { t: 9.2, cx: 330, cy: 700, s: 1.6 }, { t: 10.5, cx: 760, cy: 230, s: 1.4 }, { t: 12.0, cx: 700, cy: 330, s: 1.3 }];
+  const holdSec = scenes[2].chunks[2].start + LEAD - 0.9; // roșul apare chiar înainte de „Aplicația o marchează roșu”
+  const holdFrames = Math.round(holdSec * fps);
+  const flip = holdSec + 0.8; // în clip, alerta apare la ~0,8 s după pornirea redării
+  const kf: Kf[] = [{ t: 0, cx: 960, cy: 540, s: 1.0 }, { t: 3.0, cx: 330, cy: 700, s: 1.55 }, { t: flip - 0.8, cx: 330, cy: 700, s: 1.6 }, { t: flip + 0.5, cx: 760, cy: 230, s: 1.4 }, { t: flip + 3, cx: 700, cy: 330, s: 1.3 }];
   return (
     <>
       <ZoomBox kf={kf}>
@@ -118,10 +120,10 @@ const Rosu: React.FC = () => {
 
 // ─────────────── 4. Apelul AI ───────────────
 const Apel: React.FC = () => {
-  const kf: Kf[] = [{ t: 0, cx: 640, cy: 600, s: 1.25 }, { t: 1.6, cx: 1500, cy: 560, s: 1.5 }, { t: 14, cx: 1500, cy: 560, s: 1.5 }];
+  const kf: Kf[] = [{ t: 0, cx: 640, cy: 600, s: 1.25 }, { t: 1.6, cx: 1500, cy: 560, s: 1.5 }, { t: 13, cx: 1500, cy: 560, s: 1.5 }];
   return (
     <>
-      <ZoomBox kf={kf}><Clip name="c3-apel" from={0.9} rate={1.54} /></ZoomBox>
+      <ZoomBox kf={kf}><Clip name="c3-apel" from={0.95} rate={1.68} /></ZoomBox>
       <Vignette />
     </>
   );
@@ -141,8 +143,9 @@ const Programata: React.FC = () => {
 // ─────────────── 6. HL7 → FHIR → rezumat ───────────────
 const Hl7: React.FC = () => {
   const { fps } = useVideoConfig();
-  const split = Math.round(5.6 * fps);
-  const kf: Kf[] = [{ t: 0, cx: 960, cy: 560, s: 1.08 }, { t: 5.2, cx: 980, cy: 570, s: 1.14 }, { t: 5.9, cx: 960, cy: 520, s: 1.1 }, { t: 10.5, cx: 960, cy: 520, s: 1.12 }];
+  const splitSec = scenes[5].chunks[2].start + LEAD; // dialogul cu rezumatul apare când vocea ajunge la „rezumat”
+  const split = Math.round(splitSec * fps);
+  const kf: Kf[] = [{ t: 0, cx: 960, cy: 560, s: 1.08 }, { t: splitSec - 0.6, cx: 980, cy: 570, s: 1.14 }, { t: splitSec + 0.3, cx: 960, cy: 520, s: 1.1 }, { t: 11, cx: 960, cy: 520, s: 1.12 }];
   return (
     <>
       <ZoomBox kf={kf}>

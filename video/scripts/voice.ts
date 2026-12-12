@@ -11,11 +11,13 @@ import path from "node:path";
 import { SCENES } from "./narration";
 
 const OUT = path.resolve("video/public/audio");
-const VOICE_ID = "SiPrAOfj9lsJNCulPAR3"; // Amalia — voce românească caldă, de povestitor
-const OWNER = "49afe1b6661c824e5afc2aa64002d61aeea1e93421486e2feff7e86135127fbc";
-const MODEL = process.env.TTS_MODEL ?? "eleven_v4";
+// Alexa — voce românească naturală, plăcută, accent standard (din biblioteca ElevenLabs)
+const VOICE_ID = process.env.NARRATOR_VOICE_ID ?? "HzPokj3lGUX8GjzI0IIg";
+const OWNER = process.env.NARRATOR_OWNER_ID ?? "cdb775785f9f5c99787f32d831e1d49dfba4021f60c08010b620b198ea59ac8a";
+// multilingual_v2 pronunță corect „Cinc” și așază accentele mai bine în română decât v4 (testat cu speech-to-text)
+const MODEL = process.env.TTS_MODEL ?? "eleven_multilingual_v2";
 // vocea v4 vorbește calm și rar; o accelerăm puțin (păstrând tonul) ca videoul să încapă în ~85 s
-const TEMPO = 1.12;
+const TEMPO = Number(process.env.TTS_TEMPO ?? 1.0);
 
 function duration(file: string): number {
   const out = execSync(`npx remotion ffprobe -v error -show_entries format=duration -of csv=p=0 "${file}"`, { cwd: path.resolve("video") }).toString().trim();
@@ -32,8 +34,8 @@ async function main() {
     const sc = SCENES[i];
     const text = sc.chunks.map((c) => c.say).join(" ");
     const res = await client.textToSpeech.convertWithTimestamps(VOICE_ID, {
-      text, modelId: MODEL, languageCode: "ro", outputFormat: "mp3_44100_128",
-      voiceSettings: { stability: 0.5, similarityBoost: 0.8 },
+      text, modelId: MODEL, outputFormat: "mp3_44100_128",
+      voiceSettings: { stability: 0.45, similarityBoost: 0.8, style: 0.15, useSpeakerBoost: true, speed: Number(process.env.TTS_SPEED ?? 1.08) },
       previousText: SCENES[i - 1]?.chunks.map((c) => c.say).join(" "),
       nextText: SCENES[i + 1]?.chunks.map((c) => c.say).join(" "),
     } as never);
