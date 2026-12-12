@@ -180,4 +180,4 @@ Repo-ul e pe GitHub (`YouFoundTheDev/cinc`, privat) și legat de Vercel. `vercel
 
 ## Documentație pentru echipă
 
-[CLAUDE.md](CLAUDE.md) conține contextul complet, deciziile de stack, regulile de lucru și runbook-ul de prezentare; [AGENTS.md](AGENTS.md) conține reperele pentru agenții de cod.
+[README-COLEGI.md](README-COLEGI.md) explică pe înțeles ce face aplicația (pentru cine nu e programator) și conține întrebările probabile ale juriului. [CLAUDE.md](CLAUDE.md) conține contextul complet, deciziile de stack, regulile de lucru și runbook-ul de prezentare; [AGENTS.md](AGENTS.md) conține reperele pentru agenții de cod.
